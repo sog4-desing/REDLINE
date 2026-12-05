@@ -2,24 +2,29 @@ const CARS = [
 ['Abarth','500e','citadine'],['Alfa Romeo','Giulia','berline'],['Alfa Romeo','Tonale','SUV'],
 ['Audi','A1','citadine'],['Audi','A3','compacte'],['Audi','A4','berline'],['Audi','A6','berline'],['Audi','Q3','SUV'],['Audi','Q5','SUV'],['Audi','TT','sportive'],
 ['BMW','Série 1','compacte'],['BMW','Série 3','berline'],['BMW','Série 5','berline'],['BMW','X1','SUV'],['BMW','X3','SUV'],['BMW','M3','sportive'],
-['Citroën','C3','citadine'],['Citroën','C4','compacte'],['Citroën','C5 Aircross','SUV'],['Cupra','Formentor','SUV'],['Cupra','Leon','compacte'],
-['Dacia','Sandero','citadine'],['Dacia','Duster','SUV'],['DS Automobiles','DS 3','SUV'],['Fiat','500','citadine'],['Fiat','Panda','citadine'],
-['Ford','Fiesta','citadine'],['Ford','Focus','compacte'],['Ford','Puma','SUV'],['Ford','Kuga','SUV'],['Ford','Mustang','sportive'],
-['Honda','Civic','compacte'],['Honda','CR-V','SUV'],['Hyundai','i10','citadine'],['Hyundai','i20','citadine'],['Hyundai','i30','compacte'],['Hyundai','Tucson','SUV'],['Hyundai','Ioniq 5','SUV'],
-['Kia','Picanto','citadine'],['Kia','Ceed','compacte'],['Kia','Sportage','SUV'],['Kia','EV6','SUV'],['Mazda','Mazda 3','compacte'],['Mazda','CX-5','SUV'],
+['Citroën','C1','citadine'],['Citroën','C2','citadine'],['Citroën','C3','citadine'],['Citroën','C4','compacte'],['Citroën','C4 Picasso','monospace'],['Citroën','C5 Aircross','SUV'],['Citroën','Saxo','citadine'],['Citroën','Xsara','compacte'],['Cupra','Formentor','SUV'],['Cupra','Leon','compacte'],
+['Dacia','Sandero','citadine'],['Dacia','Logan','berline'],['Dacia','Duster I (2010–2017)','SUV'],['Dacia','Duster II (2017–2024)','SUV'],['Dacia','Duster III (depuis 2024)','SUV'],['Dacia','Spring','citadine'],['Dacia','Jogger','break'],['DS Automobiles','DS 3','citadine'],['Fiat','500','citadine'],['Fiat','Panda','citadine'],['Fiat','Punto','citadine'],['Fiat','Tipo','compacte'],
+['Ford','Ka','citadine'],['Ford','Fiesta','citadine'],['Ford','Focus','compacte'],['Ford','Mondeo','berline'],['Ford','Puma','SUV'],['Ford','Kuga','SUV'],['Ford','Mustang','sportive'],
+['Honda','Jazz','citadine'],['Honda','Civic','compacte'],['Honda','Accord','berline'],['Honda','CR-V','SUV'],['Hyundai','i10','citadine'],['Hyundai','i20','citadine'],['Hyundai','i30','compacte'],['Hyundai','Tucson','SUV'],['Hyundai','Ioniq 5','SUV'],
+['Kia','Picanto','citadine'],['Kia','Rio','citadine'],['Kia','Ceed','compacte'],['Kia','Sportage','SUV'],['Kia','EV6','SUV'],['Mazda','Mazda 2','citadine'],['Mazda','Mazda 3','compacte'],['Mazda','Mazda 6','berline'],['Mazda','CX-5','SUV'],
 ['Mercedes-Benz','Classe A','compacte'],['Mercedes-Benz','Classe C','berline'],['Mercedes-Benz','Classe E','berline'],['Mercedes-Benz','GLA','SUV'],['Mercedes-Benz','GLC','SUV'],
-['MINI','Cooper','citadine'],['Nissan','Juke','SUV'],['Nissan','Qashqai','SUV'],['Nissan','Leaf','compacte'],['Opel','Corsa','citadine'],['Opel','Astra','compacte'],['Opel','Mokka','SUV'],
-['Peugeot','208','citadine'],['Peugeot','308','compacte'],['Peugeot','2008','SUV'],['Peugeot','3008','SUV'],['Peugeot','5008','SUV'],
+['MINI','Cooper','citadine'],['Nissan','Micra','citadine'],['Nissan','Juke','SUV'],['Nissan','Qashqai','SUV'],['Nissan','Leaf','compacte'],['Opel','Corsa','citadine'],['Opel','Astra','compacte'],['Opel','Meriva','monospace'],['Opel','Zafira','monospace'],['Opel','Mokka','SUV'],
+['Peugeot','106','citadine'],['Peugeot','107','citadine'],['Peugeot','108','citadine'],['Peugeot','206','citadine'],['Peugeot','207','citadine'],['Peugeot','208','citadine'],['Peugeot','306','compacte'],['Peugeot','307','compacte'],['Peugeot','308','compacte'],['Peugeot','407','berline'],['Peugeot','508','berline'],['Peugeot','RCZ','sportive'],['Peugeot','2008','SUV'],['Peugeot','3008','SUV'],['Peugeot','5008','SUV'],
 ['Porsche','911','sportive'],['Porsche','Cayenne','SUV'],['Porsche','Macan','SUV'],['Porsche','Taycan','sportive'],
-['Renault','Twingo','citadine'],['Renault','Clio','citadine'],['Renault','Captur','SUV'],['Renault','Mégane','compacte'],['Renault','Arkana','SUV'],['Renault','Scénic','SUV'],
+['Renault','Twingo','citadine'],['Renault','Clio II','citadine'],['Renault','Clio III','citadine'],['Renault','Clio IV (2012–2019)','citadine'],['Renault','Clio V (depuis 2019)','citadine'],['Renault','Modus','monospace'],['Renault','Mégane','compacte'],['Renault','Laguna','berline'],['Renault','Scénic','monospace'],['Renault','Zoe','citadine'],['Renault','Captur','SUV'],['Renault','Arkana','SUV'],
 ['SEAT','Ibiza','citadine'],['SEAT','Leon','compacte'],['Škoda','Fabia','citadine'],['Škoda','Octavia','berline'],['Škoda','Kodiaq','SUV'],
 ['Tesla','Model 3','berline'],['Tesla','Model Y','SUV'],['Tesla','Model S','berline'],
-['Toyota','Aygo X','citadine'],['Toyota','Yaris','citadine'],['Toyota','Corolla','compacte'],['Toyota','C-HR','SUV'],['Toyota','RAV4','SUV'],
-['Volkswagen','Polo','citadine'],['Volkswagen','Golf','compacte'],['Volkswagen','Passat','berline'],['Volkswagen','Tiguan','SUV'],['Volkswagen','T-Roc','SUV'],['Volkswagen','ID.3','compacte'],['Volkswagen','ID.4','SUV'],
+['Toyota','Aygo','citadine'],['Toyota','Aygo X','citadine'],['Toyota','Yaris','citadine'],['Toyota','Auris','compacte'],['Toyota','Corolla','compacte'],['Toyota','Prius','berline'],['Toyota','Avensis','berline'],['Toyota','C-HR','SUV'],['Toyota','RAV4','SUV'],
+['Volkswagen','Up!','citadine'],['Volkswagen','Polo','citadine'],['Volkswagen','Golf','compacte'],['Volkswagen','Scirocco','sportive'],['Volkswagen','Passat','berline'],['Volkswagen','Touran','monospace'],['Volkswagen','Tiguan','SUV'],['Volkswagen','T-Roc','SUV'],['Volkswagen','ID.3','compacte'],['Volkswagen','ID.4','SUV'],
 ['Volvo','XC40','SUV'],['Volvo','XC60','SUV']
 ].map(([make,model,body])=>({make,model,body,label:make+' '+model}));
 const SPECS={
 'Renault Clio':['Essence · hybride','65–145 ch','4,1–6,5 L/100 km','8,3–17,1 s','Citadine polyvalente'],
+'Renault Clio IV (2012–2019)':['Essence · diesel','75–220 ch selon version','3,2–7,5 L/100 km selon moteur','6,6–15 s selon version','Citadine polyvalente · 5 portes ou break'],
+'Renault Clio V (depuis 2019)':['Essence · GPL · hybride','65–145 ch selon version','environ 4–6,5 L/100 km','environ 8–17 s','Citadine polyvalente'],
+'Dacia Duster I (2010–2017)':['Essence · diesel · GPL selon version','85–125 ch env.','environ 4,7–7,5 L/100 km','environ 10–15 s','SUV compact · 4x2 ou 4x4'],
+'Dacia Duster II (2017–2024)':['Essence · diesel · GPL selon version','90–150 ch env.','environ 4,5–7,5 L/100 km','environ 9–15 s','SUV compact · 4x2 ou 4x4'],
+'Dacia Duster III (depuis 2024)':['Essence · GPL · hybridation légère · hybride','100–155 ch selon version','environ 5–6,5 L/100 km','selon moteur','SUV compact · 4x2 ou 4x4'],
 'Peugeot 208':['Essence · diesel · électrique','75–156 ch','4,1–6,0 L/100 km','8,2–13,2 s','Citadine polyvalente'],
 'Volkswagen Golf':['Essence · diesel · hybride rechargeable','116–333 ch','1,0–7,5 L/100 km','4,6–10,2 s','Compacte'],
 'Tesla Model 3':['Électrique','283–460 ch env.','13–17 kWh/100 km','3,1–6,1 s','Berline électrique'],
@@ -96,7 +101,8 @@ button.addEventListener('click',async function(){
   const model=await getClassifier();
   const lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
   const image=await lib.RawImage.read(previewUrl);
-  const candidates=CARS.map(card=>({card,label:card.label+' car'}));
+  const bodyWords={SUV:'SUV',berline:'sedan',compacte:'hatchback',citadine:'hatchback',break:'station wagon',monospace:'MPV',sportive:'sports car'};
+  const candidates=CARS.map(card=>({card,label:card.label+' '+(bodyWords[card.body]||'car')}));
   const raw=await model(image,candidates.map(item=>item.label),{top_k:3,hypothesis_template:'a photo of {}'});
   const alternatives=(Array.isArray(raw)?raw:[]).map(item=>({card:candidates.find(candidate=>candidate.label===item.label)?.card,score:item.score})).filter(x=>x.card);
   if(!alternatives.length)throw new Error('Aucun modèle correspondant trouvé. Essaie avec une autre photo.');
