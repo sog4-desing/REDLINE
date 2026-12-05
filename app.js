@@ -20,11 +20,13 @@ const CARS = [
 ].map(([make,model,body])=>({make,model,body,label:make+' '+model}));
 const SPECS={
 'Renault Clio':['Essence · hybride','65–145 ch','4,1–6,5 L/100 km','8,3–17,1 s','Citadine polyvalente'],
+'Renault Clio (génération à confirmer)':['Essence · hybride selon génération','65–145 ch selon génération','environ 3,2–7,5 L/100 km selon moteur','environ 6,6–17 s selon version','Citadine polyvalente · génération à confirmer'],
 'Renault Clio IV (2012–2019)':['Essence · diesel','75–220 ch selon version','3,2–7,5 L/100 km selon moteur','6,6–15 s selon version','Citadine polyvalente · 5 portes ou break'],
 'Renault Clio V (depuis 2019)':['Essence · GPL · hybride','65–145 ch selon version','environ 4–6,5 L/100 km','environ 8–17 s','Citadine polyvalente'],
 'Dacia Duster I (2010–2017)':['Essence · diesel · GPL selon version','85–125 ch env.','environ 4,7–7,5 L/100 km','environ 10–15 s','SUV compact · 4x2 ou 4x4'],
 'Dacia Duster II (2017–2024)':['Essence · diesel · GPL selon version','90–150 ch env.','environ 4,5–7,5 L/100 km','environ 9–15 s','SUV compact · 4x2 ou 4x4'],
 'Dacia Duster III (depuis 2024)':['Essence · GPL · hybridation légère · hybride','100–155 ch selon version','environ 5–6,5 L/100 km','selon moteur','SUV compact · 4x2 ou 4x4'],
+'Dacia Duster (génération à confirmer)':['Essence · diesel · GPL ou hybride selon génération','85–155 ch selon génération','environ 4,5–7,5 L/100 km selon moteur','environ 9–15 s selon version','SUV compact · génération à confirmer'],
 'Peugeot 208':['Essence · diesel · électrique','75–156 ch','4,1–6,0 L/100 km','8,2–13,2 s','Citadine polyvalente'],
 'Volkswagen Golf':['Essence · diesel · hybride rechargeable','116–333 ch','1,0–7,5 L/100 km','4,6–10,2 s','Compacte'],
 'Tesla Model 3':['Électrique','283–460 ch env.','13–17 kWh/100 km','3,1–6,1 s','Berline électrique'],
@@ -80,13 +82,30 @@ async function getOCR(){
  if(!ocrPromise){
   ocrPromise=(async function(){
    const lib=await import('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/+esm');
-   return await lib.createWorker(['eng','fra'],1,{logger:info=>{if(info.status==='recognizing text')$('progressText').textContent='Lecture des badges sur les photos…'}});
+   // Les badges auto utilisent presque toujours l'alphabet latin : anglais suffit,
+   // et évite de télécharger un second jeu de données OCR sur mobile.
+   return await lib.createWorker('eng',1,{logger:info=>{if(info.status==='recognizing text')$('progressText').textContent='Lecture des badges sur les photos…'}});
   })();
   ocrPromise.catch(()=>{ocrPromise=null});
  }
  return ocrPromise;
 }
 function normalizeText(value){return (value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()}
+function withTimeout(promise,milliseconds,message){return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(message)),milliseconds))])}
+function identifyFromBadge(tokens){
+ const words=[...tokens];
+ const has=value=>words.includes(value);
+ const generation=has('IV')?'IV':has('III')?'III':has('II')?'II':has('V')?'V':null;
+ // Les noms lus sur le hayon sont bien plus discriminants que la silhouette.
+ if(has('DUSTER'))return {make:'Dacia',model:'Duster'+(generation?' '+generation:' (génération à confirmer)'),body:'SUV',key:generation==='I'?'Dacia Duster I (2010–2017)':generation==='II'?'Dacia Duster II (2017–2024)':generation==='III'?'Dacia Duster III (depuis 2024)':'Dacia Duster (génération à confirmer)'};
+ if(has('CLIO'))return {make:'Renault',model:'Clio'+(generation?' '+generation:' (génération à confirmer)'),body:'citadine',key:generation==='IV'?'Renault Clio IV (2012–2019)':generation==='V'?'Renault Clio V (depuis 2019)':'Renault Clio (génération à confirmer)'};
+ const matches=CARS.filter(card=>{
+  const model=normalizeText(card.model.replace(/\([^)]*\)/g,'' )).split(' ').filter(x=>x.length>=2);
+  return model.length>0&&model.some(token=>has(token));
+ });
+ if(matches.length===1)return {make:matches[0].make,model:matches[0].model,body:matches[0].body,key:matches[0].label};
+ return null;
+}
 function makeResult(card,score,alternatives,extra={}){
  const s=SPECS[card.label]||['Essence, diesel ou hybride selon la version','Puissance variable selon la génération','Donnée non disponible pour ce modèle','Donnée non disponible pour ce modèle',card.body];
  return {make:card.make,model:card.model,similarity:Math.round(score*100),body:s[4],fuel:s[0],power:s[1],consumption:s[2],acceleration:s[3],alternatives,...extra};
@@ -96,11 +115,11 @@ function render(result){
  $('resultName').textContent=result.make+' '+result.model;
  $('resultSub').textContent='Analyse combinée de '+selectedFiles.length+' photo'+(selectedFiles.length>1?'s':'')+' et des mots lisibles détectés';
  $('confidence').className='confidence '+(result.similarity>=25?'high':result.similarity>=15?'':'low');
- $('confidence').textContent='SCORE INDICATIF '+result.similarity+'% · PAS UNE CERTITUDE';
+ $('confidence').textContent=result.identificationMethod==='badge'?'BADGE LU · MODÈLE RECONNU':'SCORE INDICATIF '+result.similarity+'% · PAS UNE CERTITUDE';
  $('ocrResult').hidden=false;$('ocrText').textContent=result.recognizedWords||'Aucun badge lisible détecté';$('ocrMatchNote').textContent=result.badgeMatched?'Le texte lu a renforcé les modèles correspondants.':'Pour aider la lecture, ajoute un gros plan net du logo ou du badge arrière.';
  const specs=[['TYPE',result.body],['MOTORISATION',result.fuel],['PUISSANCE',result.power],['CONSOMMATION',result.consumption]];
  $('specGrid').innerHTML=specs.map(([a,b])=>'<div class="spec"><small>'+a+'</small><strong>'+b+'</strong><em>'+ (result.similarity>=15?'Repère indicatif':'Modèle incertain · à confirmer') +'</em></div>').join('');
- $('aboutText').textContent=result.similarity<15?'La ressemblance est trop faible pour proposer une identification fiable. Essaie une photo nette où l’avant ou l’arrière du véhicule est bien visible.':'Le modèle est classé en comparant l’image aux photos et aux descriptions associées à des modèles de voiture. Le score est une ressemblance relative, pas une probabilité que le nom soit exact.';
+ $('aboutText').textContent=result.identificationMethod==='badge'?'Le nom du modèle a été lu sur le badge de la voiture. La génération n’est indiquée que si son marquage était également lisible.':result.similarity<15?'La ressemblance est trop faible pour proposer une identification fiable. Essaie une photo nette où l’avant ou l’arrière du véhicule est bien visible.':'Les modèles sont classés par ressemblance visuelle. Les trois propositions affichées viennent de catégories de carrosserie différentes pour limiter le biais vers les SUV.';
  $('tagRow').innerHTML=result.alternatives.map(x=>'<span>'+x.card.make+' '+x.card.model+' · '+Math.round(x.score*100)+'%</span>').join('');
  const rows=[['Puissance',result.power],['0–100 km/h',result.acceleration],['Motorisation',result.fuel],['Carrosserie',result.body]];
  $('performanceRows').innerHTML=rows.map(([a,b])=>'<div class="perf-row"><span>'+a+'</span><strong>'+b+'</strong></div>').join('');
@@ -117,24 +136,36 @@ button.addEventListener('click',async function(){
  }
  button.innerHTML='ANALYSE EN COURS <span>◌</span>';$('progressText').textContent='Démarrage du modèle d’analyse…';
  try{
-  const model=await getClassifier();
-  const lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
   let ocrWorker=null;
-  try{ocrWorker=await getOCR()}catch(ocrError){console.warn('Lecture des badges indisponible',ocrError)}
-  const files=[...selectedFiles],bodyWords={SUV:'SUV',berline:'sedan',compacte:'hatchback',citadine:'hatchback',break:'station wagon',monospace:'MPV',sportive:'sports car'};
-  const candidates=CARS.map(card=>({card,label:card.label+' '+(bodyWords[card.body]||'car')}));
-  const candidateByLabel=new Map(candidates.map(item=>[item.label,item.card]));
-  const scoreSums=new Map(CARS.map(card=>[card.label,0]));
+  try{ocrWorker=await withTimeout(getOCR(),45000,'La lecture des badges a pris trop de temps.');}catch(ocrError){console.warn('Lecture des badges indisponible',ocrError)}
+  const files=[...selectedFiles];
   const knownWords=new Set();
   for(const card of CARS){for(const word of normalizeText(card.make+' '+card.model.replace(/\([^)]*\)/g,'')).split(' ')){if(word.length>=2)knownWords.add(word)}}
   knownWords.add('4');knownWords.add('IV');knownWords.add('III');knownWords.add('II');knownWords.add('V');
   const recognizedWords=new Set();
   for(let index=0;index<files.length;index++){
-   const file=files[index];$('progressText').textContent='Comparaison de la photo '+(index+1)+' sur '+files.length+'…';
-   const image=await lib.RawImage.read(file);
-   const raw=await model(image,candidates.map(item=>item.label),{top_k:8,hypothesis_template:'a photo of {}'});
+   if(!ocrWorker)break;
+   try{$('progressText').textContent='Lecture des badges sur la photo '+(index+1)+' sur '+files.length+'…';const textResult=await withTimeout(ocrWorker.recognize(files[index]),25000,'Lecture du badge trop longue.');for(const token of normalizeText(textResult.data.text).split(' ')){if(token&&knownWords.has(token))recognizedWords.add(token)}}catch(ocrError){console.warn('Lecture de cette photo impossible',ocrError)}
+  }
+  const badge=identifyFromBadge(recognizedWords);
+  if(badge){
+   const card={make:badge.make,model:badge.model,label:badge.key,body:badge.body};
+   const result=makeResult(card,.92,[],{recognizedWords:[...recognizedWords].join(' · '),badgeMatched:true,identificationMethod:'badge'});
+   render(result);
+   return;
+  }
+  $('progressText').textContent='Premier téléchargement du modèle visuel (une seule fois sur cet appareil)…';
+  const model=await Promise.race([getClassifier(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Le téléchargement du modèle prend trop de temps. Réessaie avec le Wi-Fi.')),120000))]);
+  const lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
+  const candidates=CARS.map(card=>({card,label:card.label}));
+  const candidateByLabel=new Map(candidates.map(item=>[item.label,item.card]));
+  const scoreSums=new Map(CARS.map(card=>[card.label,0]));
+  const imageFiles=files.length>3?[files[0],files[Math.floor((files.length-1)/2)],files[files.length-1]]:files;
+  for(let index=0;index<imageFiles.length;index++){
+   $('progressText').textContent='Comparaison de la photo '+(index+1)+' sur '+imageFiles.length+'…';
+   const image=await lib.RawImage.read(imageFiles[index]);
+   const raw=await withTimeout(model(image,candidates.map(item=>item.label),{top_k:candidates.length,hypothesis_template:'A photo of a {} car'}),60000,'La comparaison visuelle a pris trop de temps. Essaie une photo avec un badge bien lisible.');
    for(const item of (Array.isArray(raw)?raw:[])){const card=candidateByLabel.get(item.label);if(card)scoreSums.set(card.label,scoreSums.get(card.label)+item.score)}
-   if(ocrWorker){try{$('progressText').textContent='Lecture des badges sur la photo '+(index+1)+'…';const textResult=await ocrWorker.recognize(file);for(const token of normalizeText(textResult.data.text).split(' ')){if(token&&knownWords.has(token))recognizedWords.add(token)}}catch(ocrError){console.warn('Lecture de cette photo impossible',ocrError)}}
   }
   const tokens=recognizedWords;
   const ranked=CARS.map(card=>{
@@ -144,12 +175,15 @@ button.addEventListener('click',async function(){
    const generation=(card.model.match(/\b(IV|III|II|V|I)\b/)||[])[0];
    const generationHit=generation&&(tokens.has(generation)||generation==='IV'&&tokens.has('4'));
    const boost=baseHit?(0.2+(makeHit?0.12:0)+(generationHit?0.12:0)):0;
-   const visual=(scoreSums.get(card.label)||0)/files.length;
+   const visual=(scoreSums.get(card.label)||0)/imageFiles.length;
    return {card,score:Math.min(.98,visual+boost),boost};
   }).sort((a,b)=>b.score-a.score);
-  const alternatives=ranked.slice(0,3);
+  // Garde trois familles de carrosserie distinctes quand c'est possible :
+  // un biais du modèle ne doit pas transformer toutes les réponses en SUV.
+  const alternatives=[];const seenBodies=new Set();
+  for(const item of ranked){if(!seenBodies.has(item.card.body)){alternatives.push(item);seenBodies.add(item.card.body)}if(alternatives.length===3)break}
   if(!alternatives.length)throw new Error('Aucun modèle correspondant trouvé. Essaie avec une photo plus nette.');
-  render(makeResult(alternatives[0].card,alternatives[0].score,alternatives.slice(1).map(({card,score})=>({card,score})),{recognizedWords:[...recognizedWords].join(' · '),badgeMatched:Boolean(alternatives[0].boost)}));
+  render(makeResult(alternatives[0].card,alternatives[0].score,alternatives.slice(1).map(({card,score})=>({card,score})),{recognizedWords:[...recognizedWords].join(' · '),badgeMatched:Boolean(alternatives[0].boost),identificationMethod:'visual'}));
  }catch(err){
   console.error(err);
   const message=/fetch|network|load|wasm|onnx|model/i.test(err.message||'')?'Le modèle gratuit n’a pas pu se télécharger. Vérifie la connexion Wi-Fi puis réessaie.':(err.message||'Analyse impossible sur cet appareil.');
