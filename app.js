@@ -6,15 +6,23 @@ const firebaseConfig={apiKey:'AIzaSyBt4XrlAywCIcHL2V8z-icvMlZwSa4YKS8',authDomai
 const firebaseApp=initializeApp(firebaseConfig),firebaseAuth=getAuth(firebaseApp),firebaseDb=getDatabase(firebaseApp);
 let activeUser=null,profileReady=Promise.resolve(null);
 const accountStatus=document.getElementById('accountStatus');
+const accountNavLabel=document.getElementById('accountNavLabel');
+function updateAccountNav(pseudo){if(accountNavLabel)accountNavLabel.textContent=pseudo?'MON COMPTE · '+pseudo:'CRÉER UN COMPTE'}
 function safeModelKey(value){return (value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,70)}
 function setAccountStatus(message,isError=false){if(accountStatus){accountStatus.textContent=message;accountStatus.classList.toggle('account-error',isError)}}
+const aboutModal=document.getElementById('aboutModal');
+document.getElementById('learnMoreOpen')?.addEventListener('click',()=>{aboutModal.hidden=false;document.getElementById('learnMoreClose')?.focus()});
+function closeAbout(){if(aboutModal)aboutModal.hidden=true;document.getElementById('learnMoreOpen')?.focus()}
+document.getElementById('learnMoreClose')?.addEventListener('click',closeAbout);
+aboutModal?.querySelectorAll('[data-close-about]').forEach(node=>node.addEventListener('click',closeAbout));
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&aboutModal&&!aboutModal.hidden)closeAbout()});
 onAuthStateChanged(firebaseAuth,user=>{
  activeUser=user||null;
  if(!user){setAccountStatus('Connexion anonyme indisponible. Réessaie quand tu es en ligne.',true);return}
  profileReady=get(ref(firebaseDb,'profiles/'+user.uid)).then(snapshot=>{
   const profile=snapshot.val();
-  if(profile?.pseudo){document.getElementById('nicknameInput').value=profile.pseudo;setAccountStatus('Pseudo connecté : '+profile.pseudo)}
-  else setAccountStatus('Choisis un pseudo pour participer au classement.');
+  if(profile?.pseudo){document.getElementById('nicknameInput').value=profile.pseudo;updateAccountNav(profile.pseudo);setAccountStatus('Connecté sous le pseudo '+profile.pseudo+'.')}
+  else{updateAccountNav('');setAccountStatus('Choisis un pseudo pour participer au classement.')}
   loadLeaderboards();
   return profile||null;
  }).catch(error=>{console.warn('Lecture du profil refusée',error);setAccountStatus('Connexion prête. Configure les règles de la base pour utiliser le classement.',true);return null});
@@ -25,7 +33,7 @@ document.getElementById('accountForm')?.addEventListener('submit',async event=>{
  if(pseudo.length<3||pseudo.length>20){setAccountStatus('Choisis un pseudo de 3 à 20 caractères.',true);return}
  if(!activeUser){setAccountStatus('La connexion se prépare. Réessaie dans un instant.',true);return}
  const button=document.getElementById('nicknameSave');button.disabled=true;
- try{const prior=(await profileReady)||{};const next={...prior,pseudo,updatedAt:Date.now()};await update(ref(firebaseDb,'profiles/'+activeUser.uid),{pseudo,updatedAt:next.updatedAt});profileReady=Promise.resolve(next);setAccountStatus('Pseudo enregistré. Tu peux enregistrer tes voitures.');notice('Pseudo enregistré.');loadLeaderboards()}
+ try{const prior=(await profileReady)||{};const next={...prior,pseudo,updatedAt:Date.now()};await update(ref(firebaseDb,'profiles/'+activeUser.uid),{pseudo,updatedAt:next.updatedAt});profileReady=Promise.resolve(next);updateAccountNav(pseudo);setAccountStatus('Bienvenue, '+pseudo+'.');notice('Compte enregistré.');loadLeaderboards()}
  catch(error){console.error(error);setAccountStatus('Impossible d’enregistrer le pseudo. La base doit autoriser ton compte.',true)}
  finally{button.disabled=false}
 });
@@ -158,8 +166,8 @@ function identifyFromBadge(tokens){
  return null;
 }
 function makeResult(card,score,alternatives,extra={}){
- const s=SPECS[card.label]||['Essence, diesel ou hybride selon la version','Puissance variable selon la génération','Donnée non disponible pour ce modèle','Donnée non disponible pour ce modèle',card.body];
- return {make:card.make,model:card.model,similarity:Math.round(score*100),body:s[4],fuel:s[0],power:s[1],consumption:s[2],acceleration:s[3],alternatives,...extra};
+ const s=SPECS[card.label]||[];
+ return {make:card.make,model:card.model,similarity:Math.round(score*100),body:s[4]||card.body||null,fuel:s[0]||null,power:s[1]||null,consumption:s[2]||null,acceleration:s[3]||null,alternatives,...extra};
 }
 function render(result){
  lastResult=result;const saveButton=$('saveCarBtn');saveButton.disabled=Boolean(pendingSavedId);if(pendingSavedId)saveButton.innerHTML='PHOTO ENREGISTRÉE <span>✓</span>';
@@ -167,14 +175,15 @@ function render(result){
  $('resultSub').textContent='Analyse combinée de '+selectedFiles.length+' photo'+(selectedFiles.length>1?'s':'')+' et des mots lisibles détectés';
  $('confidence').className='confidence '+(result.similarity>=25?'high':result.similarity>=15?'':'low');
  $('confidence').textContent=result.identificationMethod==='badge'?'BADGE LU · MODÈLE RECONNU':'SCORE INDICATIF '+result.similarity+'% · PAS UNE CERTITUDE';
- $('ocrResult').hidden=false;$('ocrText').textContent=result.recognizedWords||'Aucun badge lisible détecté';$('ocrMatchNote').textContent=result.badgeMatched?'Le texte lu a renforcé les modèles correspondants.':'Pour aider la lecture, ajoute un gros plan net du logo ou du badge arrière.';
+ $('ocrResult').hidden=!result.recognizedWords;$('ocrText').textContent=result.recognizedWords||'';$('ocrMatchNote').textContent=result.badgeMatched?'Le texte lu a renforcé les modèles correspondants.':'';
  const specs=[['TYPE',result.body],['MOTORISATION',result.fuel],['PUISSANCE',result.power],['CONSOMMATION',result.consumption]];
- $('specGrid').innerHTML=specs.map(([a,b])=>'<div class="spec"><small>'+a+'</small><strong>'+b+'</strong><em>'+ (result.similarity>=15?'Repère indicatif':'Modèle incertain · à confirmer') +'</em></div>').join('');
- $('aboutText').textContent=result.identificationMethod==='badge'?'Le nom du modèle a été lu sur le badge de la voiture. La génération n’est indiquée que si son marquage était également lisible.':result.similarity<15?'La ressemblance est trop faible pour proposer une identification fiable. Essaie une photo nette où l’avant ou l’arrière du véhicule est bien visible.':'La carrosserie est estimée à part et sert à écarter des modèles qui ne correspondent pas à la forme repérée. Le nom reste une piste visuelle.';
+ $('specGrid').innerHTML=specs.filter(([,value])=>value).map(([a,b])=>'<div class="spec"><small>'+a+'</small><strong>'+b+'</strong></div>').join('');
+ $('aboutText').textContent=result.identificationMethod==='badge'?'Le nom du modèle a été lu sur le badge visible.':result.similarity<15?'La photo ressemble à ce modèle parmi les possibilités comparées.':'La silhouette et les détails visibles correspondent à ce modèle.';
  $('tagRow').innerHTML=result.alternatives.map(x=>'<span>'+x.card.make+' '+x.card.model+' · '+Math.round(x.score*100)+'%</span>').join('');
  const rows=[['Puissance',result.power],['0–100 km/h',result.acceleration],['Motorisation',result.fuel],['Carrosserie',result.body]];
- $('performanceRows').innerHTML=rows.map(([a,b])=>'<div class="perf-row"><span>'+a+'</span><strong>'+b+'</strong></div>').join('');
- $('knowText').textContent='La fiche regroupe les caractéristiques généralement proposées sur cette gamme. Les moteurs, performances et équipements changent selon l’année et la version ; le modèle exact reste une estimation visuelle.';
+ $('performanceRows').innerHTML=rows.filter(([,value])=>value).map(([a,b])=>'<div class="perf-row"><span>'+a+'</span><strong>'+b+'</strong></div>').join('');
+ $('performanceCard').hidden=!rows.some(([,value])=>value);$('alternativesCard').hidden=!result.alternatives.length;
+ $('knowText').textContent=result.identificationMethod==='badge'?'Le nom du modèle provient du badge lu sur la photo. Les caractéristiques affichées décrivent la gamme et peuvent varier selon la motorisation et la finition.':'Les caractéristiques affichées décrivent la gamme proposée à partir de la comparaison des photos.';
  if(pendingSavedId)refreshSavedResult(pendingSavedId,result);
  $('results').hidden=false;$('results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})
 }
