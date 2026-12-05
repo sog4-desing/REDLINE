@@ -1,3 +1,54 @@
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getDatabase, ref, get, update, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+
+const firebaseConfig={apiKey:'AIzaSyBt4XrlAywCIcHL2V8z-icvMlZwSa4YKS8',authDomain:'autoscope-7a117.firebaseapp.com',databaseURL:'https://autoscope-7a117-default-rtdb.europe-west1.firebasedatabase.app',projectId:'autoscope-7a117',storageBucket:'autoscope-7a117.firebasestorage.app',messagingSenderId:'1026610662570',appId:'1:1026610662570:web:451db642cdf2dfa09e14d3'};
+const firebaseApp=initializeApp(firebaseConfig),firebaseAuth=getAuth(firebaseApp),firebaseDb=getDatabase(firebaseApp);
+let activeUser=null,profileReady=Promise.resolve(null);
+const accountStatus=document.getElementById('accountStatus');
+function safeModelKey(value){return (value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,70)}
+function setAccountStatus(message,isError=false){if(accountStatus){accountStatus.textContent=message;accountStatus.classList.toggle('account-error',isError)}}
+onAuthStateChanged(firebaseAuth,user=>{
+ activeUser=user||null;
+ if(!user){setAccountStatus('Connexion anonyme indisponible. Réessaie quand tu es en ligne.',true);return}
+ profileReady=get(ref(firebaseDb,'profiles/'+user.uid)).then(snapshot=>{
+  const profile=snapshot.val();
+  if(profile?.pseudo){document.getElementById('nicknameInput').value=profile.pseudo;setAccountStatus('Pseudo connecté : '+profile.pseudo)}
+  else setAccountStatus('Choisis un pseudo pour participer au classement.');
+  loadLeaderboards();
+  return profile||null;
+ }).catch(error=>{console.warn('Lecture du profil refusée',error);setAccountStatus('Connexion prête. Configure les règles de la base pour utiliser le classement.',true);return null});
+});
+signInAnonymously(firebaseAuth).catch(error=>{console.error(error);setAccountStatus('Connexion anonyme indisponible sur ce site. Vérifie les domaines autorisés.',true)});
+document.getElementById('accountForm')?.addEventListener('submit',async event=>{
+ event.preventDefault();const input=document.getElementById('nicknameInput'),pseudo=input.value.trim().replace(/\s+/g,' ');
+ if(pseudo.length<3||pseudo.length>20){setAccountStatus('Choisis un pseudo de 3 à 20 caractères.',true);return}
+ if(!activeUser){setAccountStatus('La connexion se prépare. Réessaie dans un instant.',true);return}
+ const button=document.getElementById('nicknameSave');button.disabled=true;
+ try{const prior=(await profileReady)||{};const next={...prior,pseudo,updatedAt:Date.now()};await update(ref(firebaseDb,'profiles/'+activeUser.uid),{pseudo,updatedAt:next.updatedAt});profileReady=Promise.resolve(next);setAccountStatus('Pseudo enregistré. Tu peux enregistrer tes voitures.');notice('Pseudo enregistré.');loadLeaderboards()}
+ catch(error){console.error(error);setAccountStatus('Impossible d’enregistrer le pseudo. La base doit autoriser ton compte.',true)}
+ finally{button.disabled=false}
+});
+async function loadLeaderboards(){
+ try{
+  const snapshot=await get(ref(firebaseDb,'profiles')),profiles=snapshot.val()||{},modelCounts={};
+  const users=Object.values(profiles).filter(p=>p&&typeof p.pseudo==='string').map(p=>{const models=p.models&&typeof p.models==='object'?Object.keys(p.models):[];for(const key of models){const title=p.models[key]?.title||key;modelCounts[title]=(modelCounts[title]||0)+1}return {pseudo:p.pseudo,count:models.length}}).sort((a,b)=>b.count-a.count||a.pseudo.localeCompare(b.pseudo)).slice(0,10);
+  const popular=Object.entries(modelCounts).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,10);
+  renderRanking('modelLeaderboard',users.map(x=>({label:x.pseudo,value:x.count+' modèle'+(x.count>1?'s':'')})),'Aucun compte classé pour le moment.');
+  renderRanking('popularLeaderboard',popular.map(([label,count])=>({label,value:count+' personne'+(count>1?'s':'')})),'Aucun modèle enregistré pour le moment.');
+ }catch(error){console.warn('Classement indisponible',error);renderRanking('modelLeaderboard',[],'Classement en attente de configuration.');renderRanking('popularLeaderboard',[],'Classement en attente de configuration.')}
+}
+function renderRanking(id,rows,empty){const list=document.getElementById(id);if(!list)return;list.replaceChildren();if(!rows.length){const li=document.createElement('li');li.className='ranking-empty';li.textContent=empty;list.append(li);return}rows.forEach((row,index)=>{const li=document.createElement('li');li.className='ranking-row';const rank=document.createElement('b');rank.textContent=String(index+1).padStart(2,'0');const label=document.createElement('span');label.textContent=row.label;const value=document.createElement('strong');value.textContent=row.value;li.append(rank,label,value);list.append(li)})}
+async function recordRankedModel(result){
+ if(!activeUser||!result||!result.make||!result.model||result.model==='Photos enregistrées')return;
+ const profile=(await profileReady)||{};if(!profile.pseudo)return;
+ const key=safeModelKey(result.make+'_'+result.model);if(!key)return;
+ const transaction=await runTransaction(ref(firebaseDb,'profiles/'+activeUser.uid+'/models'),current=>({...current,[key]:{title:result.make+' '+result.model,addedAt:Date.now()}}));
+ const latest=(await profileReady)||{};profileReady=Promise.resolve({...latest,models:transaction.snapshot.val()||{}});
+ await profileReady;await loadLeaderboards();
+}
+loadLeaderboards();
+
 const CARS = [
 ['Abarth','500e','citadine'],['Alfa Romeo','Giulia','berline'],['Alfa Romeo','Tonale','SUV'],
 ['Audi','A1','citadine'],['Audi','A3','compacte'],['Audi','A4','berline'],['Audi','A6','berline'],['Audi','Q3','SUV'],['Audi','Q5','SUV'],['Audi','TT','sportive'],
@@ -257,6 +308,7 @@ $('saveCarBtn').addEventListener('click',async()=>{
   const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);pendingSavedId=id;
   const result=lastResult||{make:'Voiture à identifier',model:'Photos enregistrées',similarity:0,body:'Identification en attente',fuel:'À compléter après analyse',power:'—'};
   await garageAction('readwrite',store=>store.add({id,...result,savedAt:new Date().toISOString(),photo:selectedFiles[0],photos:[...selectedFiles]}));
+  if(result.make!=='Voiture à identifier'&&result.model!=='Photos enregistrées')try{await recordRankedModel(result)}catch(error){console.warn('Score non synchronisé',error);notice('Voiture gardée ici ; classement indisponible pour le moment.')}
   saveButton.innerHTML='PHOTO ENREGISTRÉE <span>✓</span>';saveButton.disabled=true;notice('Photo enregistrée dans Mes voitures sur cet appareil.');await showGarage();
  }catch(e){pendingSavedId=null;console.error(e);notice('Enregistrement impossible. Vérifie l’espace disponible sur cet appareil.');saveButton.disabled=false}
 });
