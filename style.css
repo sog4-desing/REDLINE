@@ -189,3 +189,6 @@ body.panel-lock{overflow:hidden}
 
 .panel-view{display:none}
 
+.panel-view:not(:target):not(.panel-open){display:none!important}
+
+
