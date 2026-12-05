@@ -119,7 +119,7 @@ function render(result){
  $('ocrResult').hidden=false;$('ocrText').textContent=result.recognizedWords||'Aucun badge lisible détecté';$('ocrMatchNote').textContent=result.badgeMatched?'Le texte lu a renforcé les modèles correspondants.':'Pour aider la lecture, ajoute un gros plan net du logo ou du badge arrière.';
  const specs=[['TYPE',result.body],['MOTORISATION',result.fuel],['PUISSANCE',result.power],['CONSOMMATION',result.consumption]];
  $('specGrid').innerHTML=specs.map(([a,b])=>'<div class="spec"><small>'+a+'</small><strong>'+b+'</strong><em>'+ (result.similarity>=15?'Repère indicatif':'Modèle incertain · à confirmer') +'</em></div>').join('');
- $('aboutText').textContent=result.identificationMethod==='badge'?'Le nom du modèle a été lu sur le badge de la voiture. La génération n’est indiquée que si son marquage était également lisible.':result.similarity<15?'La ressemblance est trop faible pour proposer une identification fiable. Essaie une photo nette où l’avant ou l’arrière du véhicule est bien visible.':'Les modèles sont classés par ressemblance visuelle. Les trois propositions affichées viennent de catégories de carrosserie différentes pour limiter le biais vers les SUV.';
+ $('aboutText').textContent=result.identificationMethod==='badge'?'Le nom du modèle a été lu sur le badge de la voiture. La génération n’est indiquée que si son marquage était également lisible.':result.similarity<15?'La ressemblance est trop faible pour proposer une identification fiable. Essaie une photo nette où l’avant ou l’arrière du véhicule est bien visible.':'La carrosserie est estimée à part et sert à écarter des modèles qui ne correspondent pas à la forme repérée. Le nom reste une piste visuelle.';
  $('tagRow').innerHTML=result.alternatives.map(x=>'<span>'+x.card.make+' '+x.card.model+' · '+Math.round(x.score*100)+'%</span>').join('');
  const rows=[['Puissance',result.power],['0–100 km/h',result.acceleration],['Motorisation',result.fuel],['Carrosserie',result.body]];
  $('performanceRows').innerHTML=rows.map(([a,b])=>'<div class="perf-row"><span>'+a+'</span><strong>'+b+'</strong></div>').join('');
@@ -157,16 +157,34 @@ button.addEventListener('click',async function(){
   $('progressText').textContent='Premier téléchargement du modèle visuel (une seule fois sur cet appareil)…';
   const model=await Promise.race([getClassifier(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Le téléchargement du modèle prend trop de temps. Réessaie avec le Wi-Fi.')),120000))]);
   const lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
-  const candidates=CARS.map(card=>({card,label:card.label}));
+  const candidates=CARS.map(card=>({card,label:'A photo of a '+card.label}));
   const candidateByLabel=new Map(candidates.map(item=>[item.label,item.card]));
+  const bodyCandidates=[
+   {body:'citadine',label:'A photo of a small city hatchback car'},
+   {body:'compacte',label:'A photo of a compact hatchback car'},
+   {body:'berline',label:'A photo of a sedan car'},
+   {body:'break',label:'A photo of a station wagon estate car'},
+   {body:'monospace',label:'A photo of a minivan MPV'},
+   {body:'SUV',label:'A photo of an SUV crossover'},
+   {body:'sportive',label:'A photo of a sports coupe'}
+  ];
+  const bodyByLabel=new Map(bodyCandidates.map(item=>[item.label,item.body]));
+  const labels=[...candidates.map(item=>item.label),...bodyCandidates.map(item=>item.label)];
   const scoreSums=new Map(CARS.map(card=>[card.label,0]));
+  const bodyScores=new Map(bodyCandidates.map(item=>[item.body,0]));
   const imageFiles=files.length>3?[files[0],files[Math.floor((files.length-1)/2)],files[files.length-1]]:files;
   for(let index=0;index<imageFiles.length;index++){
    $('progressText').textContent='Comparaison de la photo '+(index+1)+' sur '+imageFiles.length+'…';
    const image=await lib.RawImage.read(imageFiles[index]);
-   const raw=await withTimeout(model(image,candidates.map(item=>item.label),{top_k:candidates.length,hypothesis_template:'A photo of a {} car'}),60000,'La comparaison visuelle a pris trop de temps. Essaie une photo avec un badge bien lisible.');
-   for(const item of (Array.isArray(raw)?raw:[])){const card=candidateByLabel.get(item.label);if(card)scoreSums.set(card.label,scoreSums.get(card.label)+item.score)}
+   const raw=await withTimeout(model(image,labels,{top_k:labels.length,hypothesis_template:'{}'}),60000,'La comparaison visuelle a pris trop de temps. Essaie une photo avec un badge bien lisible.');
+   for(const item of (Array.isArray(raw)?raw:[])){
+    const card=candidateByLabel.get(item.label);
+    const body=bodyByLabel.get(item.label);
+    if(card)scoreSums.set(card.label,scoreSums.get(card.label)+item.score);
+    if(body)bodyScores.set(body,Math.max(bodyScores.get(body)||0,item.score));
+   }
   }
+  const mostLikelyBody=[...bodyScores].sort((a,b)=>b[1]-a[1])[0]?.[0];
   const tokens=recognizedWords;
   const ranked=CARS.map(card=>{
    const baseTokens=normalizeText(card.model.replace(/\([^)]*\)/g,'')).split(' ').filter(word=>word.length>=2&&!/^(I|II|III|IV|V|1|2|3|4|5)$/.test(word));
@@ -178,10 +196,10 @@ button.addEventListener('click',async function(){
    const visual=(scoreSums.get(card.label)||0)/imageFiles.length;
    return {card,score:Math.min(.98,visual+boost),boost};
   }).sort((a,b)=>b.score-a.score);
-  // Garde trois familles de carrosserie distinctes quand c'est possible :
-  // un biais du modèle ne doit pas transformer toutes les réponses en SUV.
-  const alternatives=[];const seenBodies=new Set();
-  for(const item of ranked){if(!seenBodies.has(item.card.body)){alternatives.push(item);seenBodies.add(item.card.body)}if(alternatives.length===3)break}
+  // Le type de carrosserie est estimé séparément, puis utilisé pour empêcher
+  // les réponses de basculer systématiquement sur un SUV.
+  const sameBody=ranked.filter(item=>item.card.body===mostLikelyBody);
+  const alternatives=(sameBody.length?sameBody:ranked).slice(0,3);
   if(!alternatives.length)throw new Error('Aucun modèle correspondant trouvé. Essaie avec une photo plus nette.');
   render(makeResult(alternatives[0].card,alternatives[0].score,alternatives.slice(1).map(({card,score})=>({card,score})),{recognizedWords:[...recognizedWords].join(' · '),badgeMatched:Boolean(alternatives[0].boost),identificationMethod:'visual'}));
  }catch(err){
