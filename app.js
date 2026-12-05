@@ -13,9 +13,15 @@ function setAccountStatus(message,isError=false){if(accountStatus){accountStatus
 const aboutModal=document.getElementById('aboutModal');
 document.getElementById('learnMoreOpen')?.addEventListener('click',()=>{aboutModal.hidden=false;document.getElementById('learnMoreClose')?.focus()});
 function closeAbout(){if(aboutModal)aboutModal.hidden=true;document.getElementById('learnMoreOpen')?.focus()}
+let lastPanelTrigger=null;
+function openPanel(id,trigger){const panel=document.getElementById(id);if(!panel)return;document.querySelectorAll('.panel-view').forEach(item=>item.hidden=true);panel.hidden=false;document.body.classList.add('panel-lock');lastPanelTrigger=trigger;panel.querySelector('[data-close-panel]')?.focus()}
+function closePanels(){document.querySelectorAll('.panel-view').forEach(item=>item.hidden=true);document.body.classList.remove('panel-lock');lastPanelTrigger?.focus();lastPanelTrigger=null}
+document.querySelectorAll('[data-open-panel]').forEach(button=>button.addEventListener('click',()=>openPanel(button.dataset.openPanel,button)));
+document.querySelectorAll('.panel-view [data-close-panel]').forEach(button=>button.addEventListener('click',closePanels));
+document.getElementById('accountNav')?.addEventListener('click',event=>openPanel('account',event.currentTarget));
 document.getElementById('learnMoreClose')?.addEventListener('click',closeAbout);
 aboutModal?.querySelectorAll('[data-close-about]').forEach(node=>node.addEventListener('click',closeAbout));
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&aboutModal&&!aboutModal.hidden)closeAbout()});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&aboutModal&&!aboutModal.hidden)closeAbout();if(event.key==='Escape'&&document.body.classList.contains('panel-lock'))closePanels()});
 onAuthStateChanged(firebaseAuth,user=>{
  activeUser=user||null;
  if(!user){setAccountStatus('Connexion anonyme indisponible. Réessaie quand tu es en ligne.',true);return}
