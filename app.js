@@ -32,13 +32,13 @@ const SPECS={
 'Nissan Qashqai':['Essence micro-hybride · e-POWER','140–190 ch','4,5–6,8 L/100 km','7,9–10,2 s','SUV compact']};
 const $=id=>document.getElementById(id);
 const input=$('photoInput'),drop=$('photoDrop'),preview=$('photoPreview'),button=$('analyzeBtn');
-let selectedFile=null,previewUrl=null,classifierPromise=null,lastResult=null;
+let selectedFile=null,previewUrl=null,classifierPromise=null,lastResult=null,pendingSavedId=null;
 function notice(message){$('toast').textContent=message;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2800)}
 function selectPhoto(file){
  if(!file)return;
  if(!['image/jpeg','image/png','image/webp'].includes(file.type)){notice('Choisis une image JPG, PNG ou WEBP.');return}
  if(file.size>15*1024*1024){notice('La photo doit faire moins de 15 Mo.');return}
- selectedFile=file;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file);preview.src=previewUrl;preview.hidden=false;$('photoEmpty').hidden=true;$('imageBadge').hidden=false;button.disabled=false;$('errorBox').hidden=true;$('results').hidden=true
+ selectedFile=file;lastResult=null;pendingSavedId=null;$('saveCarBtn').disabled=false;$('saveCarBtn').innerHTML='ENREGISTRER CETTE PHOTO <span>＋</span>';if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file);preview.src=previewUrl;preview.hidden=false;$('photoEmpty').hidden=true;$('imageBadge').hidden=false;button.disabled=false;$('errorBox').hidden=true;$('results').hidden=true
 }
 input.addEventListener('change',()=>selectPhoto(input.files[0]));
 ['dragenter','dragover'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('drag')}));
@@ -55,7 +55,7 @@ function setProgress(info){
 async function getClassifier(){
  if(!classifierPromise){
   classifierPromise=(async function(){
-   const lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0-next.1');
+   const lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
    lib.env.allowLocalModels=false;lib.env.useBrowserCache=true;
    if(lib.env.backends&&lib.env.backends.onnx&&lib.env.backends.onnx.wasm)lib.env.backends.onnx.wasm.numThreads=1;
    return await lib.pipeline('zero-shot-image-classification','Xenova/clip-vit-base-patch32',{progress_callback:setProgress});
@@ -65,11 +65,11 @@ async function getClassifier(){
  return classifierPromise;
 }
 function makeResult(card,score,alternatives){
- const s=SPECS[card.label]||['À vérifier sur la fiche constructeur','Non déterminable sur photo','Non déterminable sur photo','Non déterminable sur photo',card.body];
+ const s=SPECS[card.label]||['Essence, diesel ou hybride selon la version','Puissance variable selon la génération','Donnée non disponible pour ce modèle','Donnée non disponible pour ce modèle',card.body];
  return {make:card.make,model:card.model,similarity:Math.round(score*100),body:s[4],fuel:s[0],power:s[1],consumption:s[2],acceleration:s[3],alternatives};
 }
 function render(result){
- lastResult=result;document.getElementById("saveCarBtn").disabled=false;
+ lastResult=result;const saveButton=$('saveCarBtn');saveButton.disabled=Boolean(pendingSavedId);if(pendingSavedId)saveButton.innerHTML='PHOTO ENREGISTRÉE <span>✓</span>';
  $('resultName').textContent=result.make+' '+result.model;
  $('resultSub').textContent=result.similarity+' % de similarité relative parmi les modèles proposés';
  $('confidence').className='confidence '+(result.similarity>=25?'high':result.similarity>=15?'':'low');
@@ -80,7 +80,8 @@ function render(result){
  $('tagRow').innerHTML=result.alternatives.map(x=>'<span>'+x.card.make+' '+x.card.model+' · '+Math.round(x.score*100)+'%</span>').join('');
  const rows=[['Puissance',result.power],['0–100 km/h',result.acceleration],['Motorisation',result.fuel],['Carrosserie',result.body]];
  $('performanceRows').innerHTML=rows.map(([a,b])=>'<div class="perf-row"><span>'+a+'</span><strong>'+b+'</strong></div>').join('');
- $('knowText').textContent='Une photo extérieure ne révèle ni le moteur, ni la finition, ni le VIN. Ces caractéristiques sont des repères généraux pour certaines voitures connues et ne décrivent pas forcément cet exemplaire. Confirme-les sur les documents du véhicule.';
+ $('knowText').textContent='La fiche regroupe les caractéristiques généralement proposées sur cette gamme. Les moteurs, performances et équipements changent selon l’année et la version ; le modèle exact reste une estimation visuelle.';
+ if(pendingSavedId)refreshSavedResult(pendingSavedId,result);
  $('results').hidden=false;$('results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})
 }
 function fail(message){$('errorBox').textContent=message;$('errorBox').hidden=false;$('errorBox').scrollIntoView({behavior:'smooth',block:'center'})}
@@ -93,8 +94,11 @@ button.addEventListener('click',async function(){
  button.innerHTML='ANALYSE EN COURS <span>◌</span>';$('progressText').textContent='Démarrage du modèle d’analyse…';
  try{
   const model=await getClassifier();
-  const raw=await model(previewUrl,CARS.map(c=>c.label),{top_k:3});
-  const alternatives=(Array.isArray(raw)?raw:[]).map(item=>({card:CARS.find(c=>c.label===item.label),score:item.score})).filter(x=>x.card);
+  const lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
+  const image=await lib.RawImage.read(previewUrl);
+  const candidates=CARS.map(card=>({card,label:card.label+' car'}));
+  const raw=await model(image,candidates.map(item=>item.label),{top_k:3,hypothesis_template:'a photo of {}'});
+  const alternatives=(Array.isArray(raw)?raw:[]).map(item=>({card:candidates.find(candidate=>candidate.label===item.label)?.card,score:item.score})).filter(x=>x.card);
   if(!alternatives.length)throw new Error('Aucun modèle correspondant trouvé. Essaie avec une autre photo.');
   render(makeResult(alternatives[0].card,alternatives[0].score,alternatives.slice(1)));
  }catch(err){
@@ -103,7 +107,7 @@ button.addEventListener('click',async function(){
   fail(message)
  }finally{$('loading').hidden=true;button.disabled=false;button.innerHTML='RÉESSAYER L’ANALYSE <span>↗</span>'}
 });
-$('resetBtn').addEventListener('click',function(){$('results').hidden=true;$('errorBox').hidden=true;input.value='';selectedFile=null;preview.removeAttribute('src');preview.hidden=true;$('photoEmpty').hidden=false;$('imageBadge').hidden=true;button.disabled=true;button.innerHTML='IDENTIFIER CETTE VOITURE <span>↗</span>';$('recognition').scrollIntoView({behavior:'smooth'})});
+$('resetBtn').addEventListener('click',function(){$('results').hidden=true;$('errorBox').hidden=true;input.value='';selectedFile=null;lastResult=null;pendingSavedId=null;preview.removeAttribute('src');preview.hidden=true;$('photoEmpty').hidden=false;$('imageBadge').hidden=true;button.disabled=true;$('saveCarBtn').disabled=true;$('saveCarBtn').innerHTML='ENREGISTRER CETTE PHOTO <span>＋</span>';button.innerHTML='IDENTIFIER CETTE VOITURE <span>↗</span>';$('recognition').scrollIntoView({behavior:'smooth'})});
 
 const GARAGE_DB='redline-garage';
 let garageObjectUrls=[];
@@ -134,21 +138,26 @@ async function showGarage(){
    const image=document.createElement('img');image.alt='Photo de '+car.make+' '+car.model;image.src=URL.createObjectURL(car.photo);garageObjectUrls.push(image.src);
    const body=document.createElement('div');body.className='saved-car-body';
    const title=document.createElement('h3');title.textContent=car.make+' '+car.model;
-   const info=document.createElement('p');info.textContent='Similarité indicative : '+car.similarity+' % · '+new Date(car.savedAt).toLocaleDateString('fr-FR');
-   const specs=document.createElement('p');specs.className='saved-car-specs';specs.textContent=car.body+' · '+car.fuel+' · '+car.power;
+   const info=document.createElement('p');info.textContent=car.similarity?'Ressemblance indicative : '+car.similarity+' % · '+new Date(car.savedAt).toLocaleDateString('fr-FR'):'Photo enregistrée · à analyser';
+   const specs=document.createElement('p');specs.className='saved-car-specs';specs.textContent=[car.body,car.fuel,car.power,car.consumption,car.acceleration].filter(value=>value&&value!=='—').join(' · ');
    const remove=document.createElement('button');remove.type='button';remove.className='remove-car-btn';remove.textContent='SUPPRIMER';
    remove.addEventListener('click',async()=>{try{await garageAction('readwrite',store=>store.delete(car.id));notice('Voiture supprimée du garage.');showGarage()}catch(e){notice('Impossible de supprimer cette fiche.')}});
    body.append(title,info,specs,remove);card.append(image,body);grid.append(card);
   });
  }catch(e){empty.hidden=false;empty.textContent='Le garage ne peut pas etre ouvert dans ce navigateur recent.';console.error(e)}
 }
+async function refreshSavedResult(id,result){
+ try{const saved=await garageAction('readonly',store=>store.get(id));if(!saved)return;await garageAction('readwrite',store=>store.put({...saved,make:result.make,model:result.model,similarity:result.similarity,body:result.body,fuel:result.fuel,power:result.power,consumption:result.consumption,acceleration:result.acceleration}));await showGarage()}catch(e){console.error(e)}
+}
 $('saveCarBtn').addEventListener('click',async()=>{
- if(!lastResult||!selectedFile)return;
+ if(!selectedFile||pendingSavedId)return;
  const saveButton=$('saveCarBtn');saveButton.disabled=true;
  try{
-  await garageAction('readwrite',store=>store.add({id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),make:lastResult.make,model:lastResult.model,similarity:lastResult.similarity,body:lastResult.body,fuel:lastResult.fuel,power:lastResult.power,savedAt:new Date().toISOString(),photo:selectedFile}));
-  notice('Voiture enregistrée sur cet appareil.');await showGarage();
- }catch(e){console.error(e);notice('Enregistrement impossible. Le stockage de cet appareil est peut-etre plein.')}
- finally{saveButton.disabled=false}
+  const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);pendingSavedId=id;
+  const result=lastResult||{make:'Voiture à identifier',model:'Photo enregistrée',similarity:0,body:'Identification en attente',fuel:'À compléter après analyse',power:'—'};
+  await garageAction('readwrite',store=>store.add({id,...result,savedAt:new Date().toISOString(),photo:selectedFile}));
+  saveButton.innerHTML='PHOTO ENREGISTRÉE <span>✓</span>';saveButton.disabled=true;notice('Photo enregistrée dans Mes voitures sur cet appareil.');await showGarage();
+ }catch(e){pendingSavedId=null;console.error(e);notice('Enregistrement impossible. Vérifie l’espace disponible sur cet appareil.');saveButton.disabled=false}
 });
 showGarage();
+
