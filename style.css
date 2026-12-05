@@ -160,3 +160,30 @@ html{scroll-padding-top:112px}
 @media(max-width:760px){.hero h1{font-size:clamp(45px,11vw,62px);letter-spacing:-3.2px;line-height:1.02}.hero-copy>p{max-width:560px}.hero-art{border:0}}
 @media(prefers-reduced-motion:reduce){.hero .cta{transition:none}}
 
+/* Les espaces secondaires s’ouvrent à la demande, sans rallonger la page. */
+body.panel-lock{overflow:hidden}
+.section-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:6px 0 0}
+.section-shortcuts button{min-height:84px;display:flex;align-items:center;gap:14px;padding:15px 17px;border:1px solid #ffffff17;border-radius:12px;background:linear-gradient(115deg,#17191f,#111216);color:#f5f4f1;text-align:left;cursor:pointer;transition:transform .2s,border-color .2s,background .2s}
+.section-shortcuts button:hover{transform:translateY(-2px);border-color:#ed303b88;background:linear-gradient(115deg,#21191c,#131419)}
+.shortcut-icon{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border:1px solid #ed303b43;border-radius:10px;background:#ed303b12;color:#ff5660;font:600 19px var(--display)}
+.section-shortcuts button>span:nth-child(2){min-width:0;display:grid;gap:5px}
+.section-shortcuts b{font:600 12px var(--display)}
+.section-shortcuts small{color:#9698a0;font-size:9px;line-height:1.4}
+.section-shortcuts i{margin-left:auto;color:var(--red);font-style:normal;font-size:16px}
+.panel-view:not([hidden]){position:fixed;z-index:45;inset:0;display:block;overflow:auto;overscroll-behavior:contain;padding:80px max(6vw,22px) 48px;background:radial-gradient(ellipse at 85% 4%,#ed303b10,transparent 35%),#0c0d11;animation:rise .2s ease both}
+.panel-view .panel-close{position:fixed;z-index:2;top:18px;right:22px;width:44px;height:44px;border:1px solid #ffffff20;border-radius:11px;background:#191a20;color:#fff;font-size:25px;cursor:pointer}
+.panel-view .panel-close:hover{border-color:var(--red);background:#ed303b14}
+.panel-view .garage-head,.panel-view .leaderboard-columns,.panel-view>.garage-empty,.panel-view>.saved-grid{width:min(100%,1080px);margin-inline:auto}
+.panel-view .garage-head{margin-bottom:28px}
+.panel-view .garage-head h2{font-size:clamp(36px,5vw,54px)}
+.panel-view .leaderboard-columns{gap:16px}
+.panel-view .leaderboard-columns>article{border-radius:14px}
+.panel-view .saved-car{border-radius:13px;overflow:hidden}
+@media(max-width:600px){.section-shortcuts{grid-template-columns:1fr;gap:10px;margin-top:3px}.section-shortcuts button{min-height:70px;padding:12px 14px}.panel-view:not([hidden]){padding:75px 18px 30px}.panel-view .panel-close{top:12px;right:14px;width:40px;height:40px}.panel-view .leaderboard-columns{grid-template-columns:1fr}.panel-view .garage-head{padding-right:36px}}
+@media(prefers-reduced-motion:reduce){.section-shortcuts button,.panel-view:not([hidden]){animation:none;transition:none}}
+.topbar .nav-cta{background:transparent;color:#f5f4f1;font-family:var(--font);cursor:pointer}
+.topbar .nav-cta:hover{background:#ffffff0b;border-color:#ed303b88}
+.account-section.panel-view:not([hidden]){display:grid;place-items:center;padding:80px 22px 42px}
+.account-section.panel-view .account-shell{width:min(100%,1040px);margin-inline:auto}
+@media(max-width:760px){.account-section.panel-view:not([hidden]){padding:72px 18px 26px}.account-section.panel-view .account-shell{gap:17px}}
+
