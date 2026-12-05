@@ -36,7 +36,7 @@ let selectedFile=null,previewUrl=null,classifierPromise=null,lastResult=null,pen
 function notice(message){$('toast').textContent=message;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2800)}
 function selectPhoto(file){
  if(!file)return;
- if(!['image/jpeg','image/png','image/webp'].includes(file.type)){notice('Choisis une image JPG, PNG ou WEBP.');return}
+ if(!file.type.startsWith('image/')){notice('Choisis une photo depuis ta galerie ou ton appareil.');return}
  if(file.size>15*1024*1024){notice('La photo doit faire moins de 15 Mo.');return}
  selectedFile=file;lastResult=null;pendingSavedId=null;$('saveCarBtn').disabled=false;$('saveCarBtn').innerHTML='ENREGISTRER CETTE PHOTO <span>＋</span>';if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file);preview.src=previewUrl;preview.hidden=false;$('photoEmpty').hidden=true;$('imageBadge').hidden=false;button.disabled=false;$('errorBox').hidden=true;$('results').hidden=true
 }
