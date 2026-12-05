@@ -32,7 +32,7 @@ const SPECS={
 'Nissan Qashqai':['Essence micro-hybride · e-POWER','140–190 ch','4,5–6,8 L/100 km','7,9–10,2 s','SUV compact']};
 const $=id=>document.getElementById(id);
 const input=$('photoInput'),drop=$('photoDrop'),preview=$('photoPreview'),button=$('analyzeBtn');
-let selectedFile=null,previewUrl=null,classifierPromise=null;
+let selectedFile=null,previewUrl=null,classifierPromise=null,lastResult=null;
 function notice(message){$('toast').textContent=message;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2800)}
 function selectPhoto(file){
  if(!file)return;
@@ -69,6 +69,7 @@ function makeResult(card,score,alternatives){
  return {make:card.make,model:card.model,similarity:Math.round(score*100),body:s[4],fuel:s[0],power:s[1],consumption:s[2],acceleration:s[3],alternatives};
 }
 function render(result){
+ lastResult=result;document.getElementById("saveCarBtn").disabled=false;
  $('resultName').textContent=result.make+' '+result.model;
  $('resultSub').textContent=result.similarity+' % de similarité relative parmi les modèles proposés';
  $('confidence').className='confidence '+(result.similarity>=25?'high':result.similarity>=15?'':'low');
@@ -92,7 +93,7 @@ button.addEventListener('click',async function(){
  button.innerHTML='ANALYSE EN COURS <span>◌</span>';$('progressText').textContent='Démarrage du modèle d’analyse…';
  try{
   const model=await getClassifier();
-  const raw=await model(preview,CARS.map(c=>c.label),{top_k:3});
+  const raw=await model(previewUrl,CARS.map(c=>c.label),{top_k:3});
   const alternatives=(Array.isArray(raw)?raw:[]).map(item=>({card:CARS.find(c=>c.label===item.label),score:item.score})).filter(x=>x.card);
   if(!alternatives.length)throw new Error('Aucun modèle correspondant trouvé. Essaie avec une autre photo.');
   render(makeResult(alternatives[0].card,alternatives[0].score,alternatives.slice(1)));
@@ -104,3 +105,50 @@ button.addEventListener('click',async function(){
 });
 $('resetBtn').addEventListener('click',function(){$('results').hidden=true;$('errorBox').hidden=true;input.value='';selectedFile=null;preview.removeAttribute('src');preview.hidden=true;$('photoEmpty').hidden=false;$('imageBadge').hidden=true;button.disabled=true;button.innerHTML='IDENTIFIER CETTE VOITURE <span>↗</span>';$('recognition').scrollIntoView({behavior:'smooth'})});
 
+const GARAGE_DB='redline-garage';
+let garageObjectUrls=[];
+function openGarageDb(){
+ return new Promise((resolve,reject)=>{
+  if(!('indexedDB' in window)){reject(new Error('Local storage is unavailable.'));return}
+  const request=indexedDB.open(GARAGE_DB,1);
+  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('cars'))request.result.createObjectStore('cars',{keyPath:'id'})};
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+ });
+}
+async function garageAction(mode,action){
+ const db=await openGarageDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('cars',mode),store=tx.objectStore('cars');
+  const req=action(store);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+  tx.oncomplete=()=>db.close();tx.onerror=()=>{db.close();reject(tx.error)};
+ });
+}
+async function showGarage(){
+ const grid=$('savedCarsGrid'),empty=$('garageEmpty');if(!grid||!empty)return;
+ garageObjectUrls.forEach(URL.revokeObjectURL);garageObjectUrls=[];
+ try{
+  const cars=await garageAction('readonly',store=>store.getAll());
+  grid.replaceChildren();empty.hidden=cars.length>0;
+  cars.sort((a,b)=>b.savedAt.localeCompare(a.savedAt)).forEach(car=>{
+   const card=document.createElement('article');card.className='saved-car';
+   const image=document.createElement('img');image.alt='Photo de '+car.make+' '+car.model;image.src=URL.createObjectURL(car.photo);garageObjectUrls.push(image.src);
+   const body=document.createElement('div');body.className='saved-car-body';
+   const title=document.createElement('h3');title.textContent=car.make+' '+car.model;
+   const info=document.createElement('p');info.textContent='Similarité indicative : '+car.similarity+' % · '+new Date(car.savedAt).toLocaleDateString('fr-FR');
+   const specs=document.createElement('p');specs.className='saved-car-specs';specs.textContent=car.body+' · '+car.fuel+' · '+car.power;
+   const remove=document.createElement('button');remove.type='button';remove.className='remove-car-btn';remove.textContent='SUPPRIMER';
+   remove.addEventListener('click',async()=>{try{await garageAction('readwrite',store=>store.delete(car.id));notice('Voiture supprimée du garage.');showGarage()}catch(e){notice('Impossible de supprimer cette fiche.')}});
+   body.append(title,info,specs,remove);card.append(image,body);grid.append(card);
+  });
+ }catch(e){empty.hidden=false;empty.textContent='Le garage ne peut pas etre ouvert dans ce navigateur recent.';console.error(e)}
+}
+$('saveCarBtn').addEventListener('click',async()=>{
+ if(!lastResult||!selectedFile)return;
+ const saveButton=$('saveCarBtn');saveButton.disabled=true;
+ try{
+  await garageAction('readwrite',store=>store.add({id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),make:lastResult.make,model:lastResult.model,similarity:lastResult.similarity,body:lastResult.body,fuel:lastResult.fuel,power:lastResult.power,savedAt:new Date().toISOString(),photo:selectedFile}));
+  notice('Voiture enregistrée sur cet appareil.');await showGarage();
+ }catch(e){console.error(e);notice('Enregistrement impossible. Le stockage de cet appareil est peut-etre plein.')}
+ finally{saveButton.disabled=false}
+});
+showGarage();
