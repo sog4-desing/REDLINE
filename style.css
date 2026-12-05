@@ -191,4 +191,37 @@ body.panel-lock{overflow:hidden}
 
 .panel-view:not(:target):not(.panel-open){display:none!important}
 
+.shortcut-card{
+    background: linear-gradient(145deg,#111,#1b1b1b);
+    border: 1px solid rgba(237,48,59,.4);
+    border-radius: 20px;
+    padding: 24px;
+    transition: all .3s ease;
+    box-shadow: 0 0 20px rgba(237,48,59,.08);
+}
 
+.shortcut-card:hover{
+    transform: translateY(-6px);
+    border-color: #ed303b;
+    box-shadow: 0 0 25px rgba(237,48,59,.35);
+}
+
+.shortcut-card b{
+    font-size: 22px;
+    color: #fff;
+}
+
+.shortcut-card small{
+    color: #bdbdbd;
+}
+
+.shortcut-icon{
+    width: 60px;
+    height: 60px;
+    border-radius: 16px;
+    background: linear-gradient(145deg,#ed303b,#7a1018);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-shadow:0 0 20px rgba(237,48,59,.4);
+}
