@@ -1,0 +1,106 @@
+const CARS = [
+['Abarth','500e','citadine'],['Alfa Romeo','Giulia','berline'],['Alfa Romeo','Tonale','SUV'],
+['Audi','A1','citadine'],['Audi','A3','compacte'],['Audi','A4','berline'],['Audi','A6','berline'],['Audi','Q3','SUV'],['Audi','Q5','SUV'],['Audi','TT','sportive'],
+['BMW','Série 1','compacte'],['BMW','Série 3','berline'],['BMW','Série 5','berline'],['BMW','X1','SUV'],['BMW','X3','SUV'],['BMW','M3','sportive'],
+['Citroën','C3','citadine'],['Citroën','C4','compacte'],['Citroën','C5 Aircross','SUV'],['Cupra','Formentor','SUV'],['Cupra','Leon','compacte'],
+['Dacia','Sandero','citadine'],['Dacia','Duster','SUV'],['DS Automobiles','DS 3','SUV'],['Fiat','500','citadine'],['Fiat','Panda','citadine'],
+['Ford','Fiesta','citadine'],['Ford','Focus','compacte'],['Ford','Puma','SUV'],['Ford','Kuga','SUV'],['Ford','Mustang','sportive'],
+['Honda','Civic','compacte'],['Honda','CR-V','SUV'],['Hyundai','i10','citadine'],['Hyundai','i20','citadine'],['Hyundai','i30','compacte'],['Hyundai','Tucson','SUV'],['Hyundai','Ioniq 5','SUV'],
+['Kia','Picanto','citadine'],['Kia','Ceed','compacte'],['Kia','Sportage','SUV'],['Kia','EV6','SUV'],['Mazda','Mazda 3','compacte'],['Mazda','CX-5','SUV'],
+['Mercedes-Benz','Classe A','compacte'],['Mercedes-Benz','Classe C','berline'],['Mercedes-Benz','Classe E','berline'],['Mercedes-Benz','GLA','SUV'],['Mercedes-Benz','GLC','SUV'],
+['MINI','Cooper','citadine'],['Nissan','Juke','SUV'],['Nissan','Qashqai','SUV'],['Nissan','Leaf','compacte'],['Opel','Corsa','citadine'],['Opel','Astra','compacte'],['Opel','Mokka','SUV'],
+['Peugeot','208','citadine'],['Peugeot','308','compacte'],['Peugeot','2008','SUV'],['Peugeot','3008','SUV'],['Peugeot','5008','SUV'],
+['Porsche','911','sportive'],['Porsche','Cayenne','SUV'],['Porsche','Macan','SUV'],['Porsche','Taycan','sportive'],
+['Renault','Twingo','citadine'],['Renault','Clio','citadine'],['Renault','Captur','SUV'],['Renault','Mégane','compacte'],['Renault','Arkana','SUV'],['Renault','Scénic','SUV'],
+['SEAT','Ibiza','citadine'],['SEAT','Leon','compacte'],['Škoda','Fabia','citadine'],['Škoda','Octavia','berline'],['Škoda','Kodiaq','SUV'],
+['Tesla','Model 3','berline'],['Tesla','Model Y','SUV'],['Tesla','Model S','berline'],
+['Toyota','Aygo X','citadine'],['Toyota','Yaris','citadine'],['Toyota','Corolla','compacte'],['Toyota','C-HR','SUV'],['Toyota','RAV4','SUV'],
+['Volkswagen','Polo','citadine'],['Volkswagen','Golf','compacte'],['Volkswagen','Passat','berline'],['Volkswagen','Tiguan','SUV'],['Volkswagen','T-Roc','SUV'],['Volkswagen','ID.3','compacte'],['Volkswagen','ID.4','SUV'],
+['Volvo','XC40','SUV'],['Volvo','XC60','SUV']
+].map(([make,model,body])=>({make,model,body,label:make+' '+model}));
+const SPECS={
+'Renault Clio':['Essence · hybride','65–145 ch','4,1–6,5 L/100 km','8,3–17,1 s','Citadine polyvalente'],
+'Peugeot 208':['Essence · diesel · électrique','75–156 ch','4,1–6,0 L/100 km','8,2–13,2 s','Citadine polyvalente'],
+'Volkswagen Golf':['Essence · diesel · hybride rechargeable','116–333 ch','1,0–7,5 L/100 km','4,6–10,2 s','Compacte'],
+'Tesla Model 3':['Électrique','283–460 ch env.','13–17 kWh/100 km','3,1–6,1 s','Berline électrique'],
+'Toyota Yaris':['Essence · hybride','72–280 ch','3,8–6,8 L/100 km','5,5–14,9 s','Citadine'],
+'Audi A3':['Essence · diesel · hybride rechargeable','116–400 ch','1,1–8,3 L/100 km','3,8–10,1 s','Compacte premium'],
+'BMW Série 3':['Essence · diesel · hybride rechargeable','150–530 ch','0,8–10,5 L/100 km','3,5–8,4 s','Berline / break premium'],
+'Mercedes-Benz Classe A':['Essence · diesel · hybride rechargeable','116–421 ch','1,0–8,8 L/100 km','3,9–10,5 s','Compacte premium'],
+'Tesla Model Y':['Électrique','295–514 ch env.','14–18 kWh/100 km','3,7–6,9 s','SUV électrique'],
+'Citroën C3':['Essence · diesel · électrique','83–113 ch','4,5–6,0 L/100 km','10–15 s','Citadine polyvalente'],
+'Nissan Qashqai':['Essence micro-hybride · e-POWER','140–190 ch','4,5–6,8 L/100 km','7,9–10,2 s','SUV compact']};
+const $=id=>document.getElementById(id);
+const input=$('photoInput'),drop=$('photoDrop'),preview=$('photoPreview'),button=$('analyzeBtn');
+let selectedFile=null,previewUrl=null,classifierPromise=null;
+function notice(message){$('toast').textContent=message;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2800)}
+function selectPhoto(file){
+ if(!file)return;
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)){notice('Choisis une image JPG, PNG ou WEBP.');return}
+ if(file.size>15*1024*1024){notice('La photo doit faire moins de 15 Mo.');return}
+ selectedFile=file;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file);preview.src=previewUrl;preview.hidden=false;$('photoEmpty').hidden=true;$('imageBadge').hidden=false;button.disabled=false;$('errorBox').hidden=true;$('results').hidden=true
+}
+input.addEventListener('change',()=>selectPhoto(input.files[0]));
+['dragenter','dragover'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('drag')}));
+['dragleave','drop'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove('drag')}));
+drop.addEventListener('drop',e=>selectPhoto(e.dataTransfer.files[0]));
+function setProgress(info){
+ const status=$('progressText');
+ if(!status)return;
+ if(info.status==='initiate')status.textContent='Préparation du modèle d’analyse…';
+ else if(info.status==='progress'){const pct=Number.isFinite(info.progress)?Math.round(info.progress):null;status.textContent=pct===null?'Téléchargement du modèle d’IA…':'Téléchargement du modèle d’IA… '+pct+'%'}
+ else if(info.status==='done')status.textContent='Modèle prêt · analyse locale de la photo…';
+ else if(info.status==='ready')status.textContent='Modèle chargé · comparaison en cours…';
+}
+async function getClassifier(){
+ if(!classifierPromise){
+  classifierPromise=(async function(){
+   const lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0-next.1');
+   lib.env.allowLocalModels=false;lib.env.useBrowserCache=true;
+   if(lib.env.backends&&lib.env.backends.onnx&&lib.env.backends.onnx.wasm)lib.env.backends.onnx.wasm.numThreads=1;
+   return await lib.pipeline('zero-shot-image-classification','Xenova/clip-vit-base-patch32',{progress_callback:setProgress});
+  })();
+  classifierPromise.catch(()=>{classifierPromise=null});
+ }
+ return classifierPromise;
+}
+function makeResult(card,score,alternatives){
+ const s=SPECS[card.label]||['À vérifier sur la fiche constructeur','Non déterminable sur photo','Non déterminable sur photo','Non déterminable sur photo',card.body];
+ return {make:card.make,model:card.model,similarity:Math.round(score*100),body:s[4],fuel:s[0],power:s[1],consumption:s[2],acceleration:s[3],alternatives};
+}
+function render(result){
+ $('resultName').textContent=result.make+' '+result.model;
+ $('resultSub').textContent=result.similarity+' % de similarité relative parmi les modèles proposés';
+ $('confidence').className='confidence '+(result.similarity>=25?'high':result.similarity>=15?'':'low');
+ $('confidence').textContent='SIMILARITÉ '+result.similarity+'% · PAS UNE PROBABILITÉ';
+ const specs=[['TYPE',result.body],['MOTORISATION',result.fuel],['PUISSANCE',result.power],['CONSOMMATION',result.consumption]];
+ $('specGrid').innerHTML=specs.map(([a,b])=>'<div class="spec"><small>'+a+'</small><strong>'+b+'</strong><em>'+ (result.similarity>=15?'Repère indicatif':'Modèle incertain · à confirmer') +'</em></div>').join('');
+ $('aboutText').textContent=result.similarity<15?'La ressemblance est trop faible pour proposer une identification fiable. Essaie une photo nette où l’avant ou l’arrière du véhicule est bien visible.':'Le modèle est classé en comparant l’image aux photos et aux descriptions associées à des modèles de voiture. Le score est une ressemblance relative, pas une probabilité que le nom soit exact.';
+ $('tagRow').innerHTML=result.alternatives.map(x=>'<span>'+x.card.make+' '+x.card.model+' · '+Math.round(x.score*100)+'%</span>').join('');
+ const rows=[['Puissance',result.power],['0–100 km/h',result.acceleration],['Motorisation',result.fuel],['Carrosserie',result.body]];
+ $('performanceRows').innerHTML=rows.map(([a,b])=>'<div class="perf-row"><span>'+a+'</span><strong>'+b+'</strong></div>').join('');
+ $('knowText').textContent='Une photo extérieure ne révèle ni le moteur, ni la finition, ni le VIN. Ces caractéristiques sont des repères généraux pour certaines voitures connues et ne décrivent pas forcément cet exemplaire. Confirme-les sur les documents du véhicule.';
+ $('results').hidden=false;$('results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})
+}
+function fail(message){$('errorBox').textContent=message;$('errorBox').hidden=false;$('errorBox').scrollIntoView({behavior:'smooth',block:'center'})}
+button.addEventListener('click',async function(){
+ if(!selectedFile)return;
+ button.disabled=true;$('errorBox').hidden=true;$('results').hidden=true;$('loading').hidden=false;
+ if(location.protocol==='file:'){
+  $('loading').hidden=true;button.disabled=false;fail('La photo fonctionne dans cet aperçu. Pour lancer la reconnaissance IA, ouvre le site avec son lien publié en HTTPS. Pas besoin d’installer Node ; le modèle se charge dans le navigateur une fois le site en ligne.');return;
+ }
+ button.innerHTML='ANALYSE EN COURS <span>◌</span>';$('progressText').textContent='Démarrage du modèle d’analyse…';
+ try{
+  const model=await getClassifier();
+  const raw=await model(preview,CARS.map(c=>c.label),{top_k:3});
+  const alternatives=(Array.isArray(raw)?raw:[]).map(item=>({card:CARS.find(c=>c.label===item.label),score:item.score})).filter(x=>x.card);
+  if(!alternatives.length)throw new Error('Aucun modèle correspondant trouvé. Essaie avec une autre photo.');
+  render(makeResult(alternatives[0].card,alternatives[0].score,alternatives.slice(1)));
+ }catch(err){
+  console.error(err);
+  const message=/fetch|network|load|wasm|onnx|model/i.test(err.message||'')?'Le modèle gratuit n’a pas pu être téléchargé ou lancé. Vérifie la connexion et réessaie. Le téléchargement initial fait environ 154 Mo.':(err.message||'Analyse impossible sur cet appareil.');
+  fail(message)
+ }finally{$('loading').hidden=true;button.disabled=false;button.innerHTML='RÉESSAYER L’ANALYSE <span>↗</span>'}
+});
+$('resetBtn').addEventListener('click',function(){$('results').hidden=true;$('errorBox').hidden=true;input.value='';selectedFile=null;preview.removeAttribute('src');preview.hidden=true;$('photoEmpty').hidden=false;$('imageBadge').hidden=true;button.disabled=true;button.innerHTML='IDENTIFIER CETTE VOITURE <span>↗</span>';$('recognition').scrollIntoView({behavior:'smooth'})});
+
