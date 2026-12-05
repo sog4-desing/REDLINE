@@ -150,11 +150,18 @@ async function getOCR(){
  return ocrPromise;
 }
 function normalizeText(value){return (value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()}
+function closeBadgeRead(read,known){
+ if(read===known)return true;
+ if(read.length<4||known.length<4||Math.abs(read.length-known.length)>1)return false;
+ let i=0,j=0,edits=0;
+ while(i<read.length&&j<known.length){if(read[i]===known[j]){i++;j++;continue}if(++edits>1)return false;if(read.length>known.length)i++;else if(known.length>read.length)j++;else{i++;j++}}
+ return edits+(i<read.length||j<known.length?1:0)<=1;
+}
 function withTimeout(promise,milliseconds,message){return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(message)),milliseconds))])}
 function identifyFromBadge(tokens){
  const words=[...tokens];
  const has=value=>words.includes(value);
- const generation=has('IV')?'IV':has('III')?'III':has('II')?'II':has('V')?'V':null;
+ const generation=has('IV')||has('4')&&has('CLIO')?'IV':has('III')?'III':has('II')?'II':has('V')?'V':has('I')?'I':null;
  // Les noms lus sur le hayon sont bien plus discriminants que la silhouette.
  if(has('DUSTER'))return {make:'Dacia',model:'Duster'+(generation?' '+generation:' (génération à confirmer)'),body:'SUV',key:generation==='I'?'Dacia Duster I (2010–2017)':generation==='II'?'Dacia Duster II (2017–2024)':generation==='III'?'Dacia Duster III (depuis 2024)':'Dacia Duster (génération à confirmer)'};
  if(has('CLIO'))return {make:'Renault',model:'Clio'+(generation?' '+generation:' (génération à confirmer)'),body:'citadine',key:generation==='IV'?'Renault Clio IV (2012–2019)':generation==='V'?'Renault Clio V (depuis 2019)':'Renault Clio (génération à confirmer)'};
@@ -172,9 +179,9 @@ function makeResult(card,score,alternatives,extra={}){
 function render(result){
  lastResult=result;const saveButton=$('saveCarBtn');saveButton.disabled=Boolean(pendingSavedId);if(pendingSavedId)saveButton.innerHTML='PHOTO ENREGISTRÉE <span>✓</span>';
  $('resultName').textContent=result.make+' '+result.model;
- $('resultSub').textContent='Analyse combinée de '+selectedFiles.length+' photo'+(selectedFiles.length>1?'s':'')+' et des mots lisibles détectés';
+ $('resultSub').textContent='Analyse croisée de '+selectedFiles.length+' photo'+(selectedFiles.length>1?'s':'')+(result.recognizedWords?' · badge ou texte repéré':'');
  $('confidence').className='confidence '+(result.similarity>=25?'high':result.similarity>=15?'':'low');
- $('confidence').textContent=result.identificationMethod==='badge'?'BADGE LU · MODÈLE RECONNU':'SCORE INDICATIF '+result.similarity+'% · PAS UNE CERTITUDE';
+ $('confidence').textContent=result.identificationMethod==='badge'?'NOM REPÉRÉ SUR LE BADGE':'CORRESPONDANCE VISUELLE · '+result.similarity+'%';
  $('ocrResult').hidden=!result.recognizedWords;$('ocrText').textContent=result.recognizedWords||'';$('ocrMatchNote').textContent=result.badgeMatched?'Le texte lu a renforcé les modèles correspondants.':'';
  const specs=[['TYPE',result.body],['MOTORISATION',result.fuel],['PUISSANCE',result.power],['CONSOMMATION',result.consumption]];
  $('specGrid').innerHTML=specs.filter(([,value])=>value).map(([a,b])=>'<div class="spec"><small>'+a+'</small><strong>'+b+'</strong></div>').join('');
@@ -201,11 +208,11 @@ button.addEventListener('click',async function(){
   const files=[...selectedFiles];
   const knownWords=new Set();
   for(const card of CARS){for(const word of normalizeText(card.make+' '+card.model.replace(/\([^)]*\)/g,'')).split(' ')){if(word.length>=2)knownWords.add(word)}}
-  knownWords.add('4');knownWords.add('IV');knownWords.add('III');knownWords.add('II');knownWords.add('V');
+  knownWords.add('4');knownWords.add('IV');knownWords.add('III');knownWords.add('II');knownWords.add('I');knownWords.add('V');
   const recognizedWords=new Set();
   for(let index=0;index<files.length;index++){
    if(!ocrWorker)break;
-   try{$('progressText').textContent='Lecture des badges sur la photo '+(index+1)+' sur '+files.length+'…';const textResult=await withTimeout(ocrWorker.recognize(files[index]),25000,'Lecture du badge trop longue.');for(const token of normalizeText(textResult.data.text).split(' ')){if(token&&knownWords.has(token))recognizedWords.add(token)}}catch(ocrError){console.warn('Lecture de cette photo impossible',ocrError)}
+   try{$('progressText').textContent='Lecture des badges sur la photo '+(index+1)+' sur '+files.length+'…';const textResult=await withTimeout(ocrWorker.recognize(files[index]),25000,'Lecture du badge trop longue.');for(const raw of normalizeText(textResult.data.text).split(' ')){if(!raw)continue;if(knownWords.has(raw)){recognizedWords.add(raw);continue}const wordInfo=(textResult.data.words||[]).find(item=>normalizeText(item.text)===raw);if(raw.length>=4&&(!wordInfo||wordInfo.confidence>=55)){const near=[...knownWords].find(known=>closeBadgeRead(raw,known));if(near)recognizedWords.add(near)}}}catch(ocrError){console.warn('Lecture de cette photo impossible',ocrError)}
   }
   const badge=identifyFromBadge(recognizedWords);
   if(badge){
