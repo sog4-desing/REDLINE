@@ -6,10 +6,15 @@
   <meta name="theme-color" content="#090a0d">
   <meta name="description" content="AutoScope analyse vos photos de voitures, reconnaît les modèles par badges et silhouette, et conserve votre collection.">
   <title>AutoScope — Reconnaissance &amp; Collection Automobile</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ef3945'/%3E%3Ctext x='32' y='45' font-size='36' font-family='Arial' font-weight='700' text-anchor='middle' fill='white'%3EA%3C/text%3E%3C/svg%3E">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AutoScope — Reconnaissance &amp; Collection Automobile">
+  <meta property="og:description" content="Analyse tes photos de voitures, garde ta collection et grimpe dans le classement.">
+  <meta name="color-scheme" content="dark">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
   <header class="topbar" id="topbar">
@@ -42,7 +47,7 @@
       <div class="hero-backdrop" aria-hidden="true">
         <img
           src="assets/hero-gt.jpg"
-          alt="Coupé Grand Tourisme gris anthracite dans un studio automobile sombre"
+          alt="Coupé sportif bleu mat au coucher du soleil"
           fetchpriority="high"
           decoding="async"
         >
@@ -143,7 +148,7 @@
       <div class="showcase-grid">
         <article class="showcase-card showcase-card--wide">
           <div class="showcase-media">
-            <img src="assets/hero-gt.jpg" alt="Coupé sportif gris anthracite" loading="lazy" decoding="async">
+            <img src="assets/hero-gt.jpg" alt="Coupé sportif bleu mat au coucher du soleil" loading="lazy" decoding="async">
             <span class="showcase-badge">SPORTIVE · GT</span>
           </div>
           <div class="showcase-body">
@@ -160,7 +165,7 @@
 
         <article class="showcase-card">
           <div class="showcase-media">
-            <img src="assets/showcase-fastback.jpg" alt="Berline fastback gris anthracite" loading="lazy" decoding="async">
+            <img src="assets/showcase-fastback.jpg" alt="Audi A3 Sportback grise sur une route de campagne" loading="lazy" decoding="async">
             <span class="showcase-badge">BERLINE · COMPACTE</span>
           </div>
           <div class="showcase-body">
@@ -177,7 +182,7 @@
 
         <article class="showcase-card">
           <div class="showcase-media">
-            <img src="assets/showcase-suv.jpg" alt="SUV noir métallisé et anthracite en studio" loading="lazy" decoding="async">
+            <img src="assets/showcase-suv.jpg" alt="SUV gris métallisé sur un chemin côtier" loading="lazy" decoding="async">
             <span class="showcase-badge">SUV · CROSSOVER</span>
           </div>
           <div class="showcase-body">
@@ -316,36 +321,30 @@
       </div>
 
       <div class="section-shortcuts" aria-label="Mes espaces">
-        <a href="#garage" class="shortcut-card shortcut-card--collection" id="shortcutCollection" data-open-panel="garage">
-          <div class="shortcut-head">
-            <span class="shortcut-icon" aria-hidden="true">▧</span>
-            <span class="shortcut-pill" id="collectionCountBadge">0 véhicule</span>
-          </div>
-          <div class="shortcut-copy">
-            <small>GARAGE PERSONNEL</small>
+        <a href="#garage" class="hub-card hub-card--collection" id="shortcutCollection" data-open-panel="garage">
+          <span class="hub-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 14.5l1.7-4.6A2 2 0 0 1 7.1 8.6h9.8a2 2 0 0 1 1.9 1.3l1.7 4.6"/><path d="M3.5 14.5h17V18a.9.9 0 0 1-.9.9h-1.7a.9.9 0 0 1-.9-.9v-1h-10.0v1a.9.9 0 0 1-.9.9H4.4a.9.9 0 0 1-.9-.9z"/><circle cx="7.6" cy="14.6" r=".5"/><circle cx="16.4" cy="14.6" r=".5"/></svg></span>
+          <span class="hub-body">
+            <small>Garage personnel</small>
             <b>Votre collection</b>
-            <p>Gérer vos voitures enregistrées, notes et galeries photo sur cet appareil.</p>
-          </div>
-          <div class="shortcut-foot">
-            <span>Ouvrir le garage</span>
-            <i>↗</i>
-          </div>
+            <span class="hub-desc">Tes voitures, notes et photos, gardées sur cet appareil.</span>
+          </span>
+          <span class="hub-side">
+            <span class="hub-count" id="collectionCountBadge">0 véhicule</span>
+            <span class="hub-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></span>
+          </span>
         </a>
 
-        <a href="#leaderboard" class="shortcut-card shortcut-card--ranking" id="shortcutRanking" data-open-panel="leaderboard">
-          <div class="shortcut-head">
-            <span class="shortcut-icon" aria-hidden="true">№</span>
-            <span class="shortcut-pill" id="rankingCountBadge">TOP 10 · LIVE</span>
-          </div>
-          <div class="shortcut-copy">
-            <small>COMMUNAUTÉ &amp; CATALOGUE</small>
+        <a href="#leaderboard" class="hub-card hub-card--ranking" id="shortcutRanking" data-open-panel="leaderboard">
+          <span class="hub-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5h17"/><path d="M5 20.5v-6h4.2v6M9.9 20.5V6h4.2v14.5M14.8 20.5v-9H19v9"/></svg></span>
+          <span class="hub-body">
+            <small>Communauté &amp; catalogue</small>
             <b>Classement</b>
-            <p>Découvrir les modèles les plus repérés par catégorie et les meilleurs passionnés.</p>
-          </div>
-          <div class="shortcut-foot">
-            <span>Explorer le classement</span>
-            <i>↗</i>
-          </div>
+            <span class="hub-desc">Les modèles les plus repérés et les meilleurs passionnés.</span>
+          </span>
+          <span class="hub-side">
+            <span class="hub-count" id="rankingCountBadge">Classement</span>
+            <span class="hub-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></span>
+          </span>
         </a>
       </div>
     </section>
@@ -428,6 +427,8 @@
           <input id="leaderboardSearch" type="search" placeholder="Rechercher un modèle, une marque ou un pseudo…" autocomplete="off">
         </div>
 
+        <button type="button" class="tool-btn" id="leaderboardRefresh">↻ Actualiser</button>
+
         <div class="view-tabs" id="leaderboardTabs" role="tablist" aria-label="Vue du classement">
           <button type="button" class="tab-btn is-active" data-lb-tab="community" role="tab" aria-selected="true">Classement communauté</button>
           <button type="button" class="tab-btn" data-lb-tab="catalog" role="tab" aria-selected="false">Catalogue complet (125+)</button>
@@ -489,6 +490,9 @@
             <span aria-hidden="true">⌕</span>
             <input id="garageSearch" type="search" placeholder="Rechercher dans ta collection (marque, modèle, note)…" autocomplete="off">
           </div>
+          <button type="button" class="tool-btn" id="garageExport">⭳ Exporter</button>
+          <button type="button" class="tool-btn" id="garageImportBtn">⭱ Importer</button>
+          <input id="garageImport" type="file" accept="application/json,.json" hidden>
           <select id="garageSort" class="toolbar-select" aria-label="Trier la collection">
             <option value="newest">Plus récentes</option>
             <option value="oldest">Plus anciennes</option>
@@ -573,6 +577,6 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20"></script>
+  <script type="module" src="app.js?v=22"></script>
 </body>
 </html>

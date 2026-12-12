@@ -176,7 +176,7 @@ function isElectricOrHybrid(card, specs) {
 let lastPanelTrigger = null;
 let closingTimer = null;
 
-function openPanel(id, trigger) {
+function openPanel(id, trigger, fromHistory = false) {
   const panel = $(id);
   if (!panel) return;
   clearTimeout(closingTimer);
@@ -185,6 +185,15 @@ function openPanel(id, trigger) {
   });
   panel.classList.add('panel-open');
   document.body.classList.add('panel-lock');
+  if (!fromHistory) {
+    const st = { panel: id };
+    if (history.state && history.state.panel) history.replaceState(st, '', '#' + id);
+    else history.pushState(st, '', '#' + id);
+  }
+  document.querySelectorAll('[data-open-panel]').forEach(el => {
+    el.classList.toggle('is-current', el.dataset.openPanel === id);
+    if (el.classList.contains('nav-action')) el.setAttribute('aria-current', el.dataset.openPanel === id ? 'page' : 'false');
+  });
   lastPanelTrigger = trigger || lastPanelTrigger;
   panel.scrollTop = 0;
 
@@ -202,6 +211,7 @@ function closePanels() {
   const finish = () => {
     openPanels.forEach(item => item.classList.remove('panel-open', 'panel-closing'));
     document.body.classList.remove('panel-lock');
+    document.querySelectorAll('[data-open-panel].is-current').forEach(el => { el.classList.remove('is-current'); el.setAttribute('aria-current', 'false'); });
     if (['#account', '#leaderboard', '#garage'].includes(location.hash)) {
       history.replaceState(null, '', location.pathname + location.search);
     }
@@ -226,10 +236,15 @@ document.querySelectorAll('[data-open-panel]').forEach(el => {
   });
 });
 
+function requestClose() {
+  if (history.state && history.state.panel) history.back();
+  else closePanels();
+}
+
 document.querySelectorAll('.panel-view [data-close-panel]').forEach(el => {
   el.addEventListener('click', event => {
     event.preventDefault();
-    closePanels();
+    requestClose();
   });
 });
 
@@ -248,13 +263,39 @@ document.querySelectorAll('[data-open-leaderboard-cat]').forEach(btn => {
 });
 
 if (['#account', '#leaderboard', '#garage'].includes(location.hash)) {
-  openPanel(location.hash.slice(1));
+  openPanel(location.hash.slice(1), null, true);
 }
 
 window.addEventListener('hashchange', () => {
   if (['#account', '#leaderboard', '#garage'].includes(location.hash)) {
-    openPanel(location.hash.slice(1));
+    openPanel(location.hash.slice(1), null, true);
   }
+});
+
+/* Bouton Retour : ferme le panneau au lieu de quitter le site */
+window.addEventListener('popstate', () => {
+  if (!['#account', '#leaderboard', '#garage'].includes(location.hash) && document.body.classList.contains('panel-lock')) closePanels();
+});
+
+/* Le focus reste dans le panneau ouvert */
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Tab') return;
+  const panel = document.querySelector('.panel-view.panel-open');
+  if (!panel || (carDetailModal && !carDetailModal.hidden)) return;
+  const items = [...panel.querySelectorAll('a[href], button:not([disabled]), input:not([hidden]), select, textarea, [tabindex="0"]')].filter(el => el.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+});
+
+/* Halo lumineux qui suit le curseur sur les boutons premium */
+document.querySelectorAll('.btn-primary, .btn-secondary, .find-btn, .save-car-btn').forEach(el => {
+  el.addEventListener('pointermove', event => {
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', (event.clientX - r.left) + 'px');
+    el.style.setProperty('--my', (event.clientY - r.top) + 'px');
+  });
 });
 
 /* About modal */
@@ -294,7 +335,7 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (document.body.classList.contains('panel-lock')) {
-    closePanels();
+    requestClose();
   }
 });
 
@@ -596,7 +637,7 @@ async function loadLeaderboards() {
 
     const badge = $('rankingCountBadge');
     if (badge) {
-      badge.textContent = popular.length ? popular.length + ' MODÈLE' + (popular.length > 1 ? 'S' : '') + ' · LIVE' : 'TOP 10 · LIVE';
+      badge.textContent = popular.length ? popular.length + ' MODÈLE' + (popular.length > 1 ? 'S' : '') : 'CLASSEMENT';
     }
   } catch (error) {
     console.warn('Classement indisponible', error);
@@ -1607,7 +1648,7 @@ $('garageSort')?.addEventListener('change', event => {
 
 $('garageEmptyCta')?.addEventListener('click', event => {
   event.preventDefault();
-  closePanels();
+  requestClose();
   $('recognition')?.scrollIntoView({ behavior: 'smooth' });
 });
 
@@ -1679,3 +1720,64 @@ $('saveCarBtn').addEventListener('click', async () => {
 });
 
 showGarage();
+
+/* =========================================================
+   ACTUALISER LE CLASSEMENT · EXPORT / IMPORT DE LA COLLECTION
+   ========================================================= */
+$('leaderboardRefresh')?.addEventListener('click', async () => {
+  const btn = $('leaderboardRefresh');
+  btn.disabled = true;
+  await loadLeaderboards();
+  btn.disabled = false;
+  notice(lbState.error ? 'Classement indisponible pour le moment.' : 'Classement actualisé.');
+});
+
+const blobToDataUrl = blob => new Promise(resolve => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.readAsDataURL(blob);
+});
+
+$('garageExport')?.addEventListener('click', async () => {
+  try {
+    const cars = await garageAction('readonly', store => store.getAll());
+    if (!cars.length) { notice('Aucune voiture à exporter.'); return; }
+    const out = [];
+    for (const car of cars) {
+      out.push({ ...car, photo: await blobToDataUrl(car.photo), photos: await Promise.all((car.photos || [car.photo]).map(blobToDataUrl)) });
+    }
+    const blob = new Blob([JSON.stringify({ app: 'autoscope', version: 1, cars: out })], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'autoscope-collection-' + new Date().toISOString().slice(0, 10) + '.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    notice('Collection exportée.');
+  } catch (error) {
+    console.error(error);
+    notice('Export impossible.');
+  }
+});
+
+$('garageImportBtn')?.addEventListener('click', () => $('garageImport')?.click());
+
+$('garageImport')?.addEventListener('change', async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== 'autoscope' || !Array.isArray(data.cars)) throw new Error('format');
+    let count = 0;
+    for (const car of data.cars) {
+      const photos = await Promise.all((car.photos || [car.photo]).map(async url => (await fetch(url)).blob()));
+      await garageAction('readwrite', store => store.put({ ...car, photo: photos[0], photos }));
+      count++;
+    }
+    notice(count + ' voiture' + (count > 1 ? 's' : '') + ' importée' + (count > 1 ? 's' : '') + '.');
+    showGarage();
+  } catch (error) {
+    console.error(error);
+    notice('Fichier de sauvegarde invalide.');
+  }
+});
